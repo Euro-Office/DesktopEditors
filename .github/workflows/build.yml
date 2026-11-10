@@ -76,6 +76,11 @@ jobs:
           # extra_bake_files_linux to ./build/linux (one level deeper).
           # nextcloud-office on Windows is only a signing bundle here; it is
           # signed and packaged on the signing server (build/windows/sign-package.ps1).
+          # In-app updates: off while a brand's repository variables are unset
+          EURO_OFFICE_UPDATE_FEED_URL: ${{ vars.EURO_OFFICE_UPDATE_FEED_URL }}
+          EURO_OFFICE_UPDATE_PUBLIC_KEY: ${{ vars.EURO_OFFICE_UPDATE_PUBLIC_KEY }}
+          NEXTCLOUD_OFFICE_UPDATE_FEED_URL: ${{ vars.NEXTCLOUD_OFFICE_UPDATE_FEED_URL }}
+          NEXTCLOUD_OFFICE_UPDATE_PUBLIC_KEY: ${{ vars.NEXTCLOUD_OFFICE_UPDATE_PUBLIC_KEY }}
           BRANDS: |
             [
               {
@@ -136,6 +141,10 @@ jobs:
             labels=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name')
             grep -qx full-build <<<"$labels" || full=false
           fi
+          # update_feed_url/update_public_key from <BRAND>_UPDATE_* above
+          BRANDS=$(jq 'map(((.name | ascii_upcase | gsub("-"; "_")) + "_UPDATE_") as $p
+            | .update_feed_url = ($ENV[$p + "FEED_URL"] // "")
+            | .update_public_key = ($ENV[$p + "PUBLIC_KEY"] // ""))' <<<"$BRANDS")
           if [[ "$full" == "true" ]]; then
             brands=$(jq -c . <<<"$BRANDS")
           else
@@ -627,7 +636,9 @@ jobs:
             -VcToolsVersion '${{ matrix.arch == 'arm64' && '14.44' || '' }}' `
             -Target standalone `
             -CompanyName "${{ matrix.brand.company_name }}" `
-            -ProductName "${{ matrix.brand.product_name }}"
+            -ProductName "${{ matrix.brand.product_name }}" `
+            -UpdateFeedUrl "${{ matrix.brand.update_feed_url }}" `
+            -UpdatePublicKey "${{ matrix.brand.update_public_key }}"
 
       # Both brands of an arch share the key: the second save is skipped.
       # Not empty: an exact hit would never be saved again.
@@ -977,7 +988,8 @@ jobs:
           ./desktop-apps/macos/apply-branding.sh \
             --company-name "${{ matrix.brand.company_name }}" \
             --product-name "${{ matrix.brand.product_name }}" \
-            --version "${{ needs.version.outputs.product_version }}"
+            --version "${{ needs.version.outputs.product_version }}" \
+            ${{ matrix.brand.update_feed_url && format('--update-feed-url "{0}" --update-public-key "{1}"', matrix.brand.update_feed_url, matrix.brand.update_public_key) || '' }}
 
       - name: Build the Xcode project
         run: |
