@@ -52,6 +52,15 @@ FROM ubuntu:24.04 AS package
     # Upstream packaging repo
     COPY desktop-apps/package/ /desktop-editors-package/
 
+    # Records combined into the packaged MODIFICATIONS.txt
+    COPY MODIFICATIONS.txt /src/
+    COPY core/MODIFICATIONS.txt /src/core/
+    COPY sdkjs/MODIFICATIONS.txt /src/sdkjs/
+    COPY web-apps/MODIFICATIONS.txt /src/web-apps/
+    COPY sdkjs-forms/MODIFICATIONS.txt /src/sdkjs-forms/
+    COPY desktop-sdk/MODIFICATIONS.txt /src/desktop-sdk/
+    COPY desktop-apps/MODIFICATIONS.txt /src/desktop-apps/
+
     ### Branding
     COPY --from=brand-icons /[d]esktop-apps/package/ /desktop-editors-package/
     ###
@@ -63,6 +72,7 @@ FROM ubuntu:24.04 AS package
         make deb rpm tar \
             BRANDING_DIR="." \
             BUILD_OUTPUT_DIR="${OUT_BASE}" \
+            SOURCE_ROOT=/src \
             PRODUCT_VERSION="${PRODUCT_VERSION}" \
             PACKAGE_EDITION=opensource \
             BUILD_NUMBER="${BUILD_NUMBER}"

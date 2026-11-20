@@ -4,8 +4,28 @@
 # docker-bake.hcl file in this monorepo.
 # ==============================================================================
 
+# NOTICE and the combined MODIFICATIONS.txt for the Windows and macOS payload
+FROM ubuntu:24.04 AS notices
+    ARG COMPANY_NAME
+    ARG PRODUCT_NAME
+    RUN apt-get update && \
+        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends make m4 && \
+        rm -rf /var/lib/apt/lists/*
+    COPY MODIFICATIONS.txt /src/
+    COPY core/MODIFICATIONS.txt /src/core/
+    COPY sdkjs/MODIFICATIONS.txt /src/sdkjs/
+    COPY web-apps/MODIFICATIONS.txt /src/web-apps/
+    COPY sdkjs-forms/MODIFICATIONS.txt /src/sdkjs-forms/
+    COPY desktop-sdk/MODIFICATIONS.txt /src/desktop-sdk/
+    COPY desktop-apps/MODIFICATIONS.txt /src/desktop-apps/
+    COPY desktop-apps/package/ /src/desktop-apps/package/
+    RUN make -C /src/desktop-apps/package notices NOTICES_DIR=/notices \
+            COMPANY_NAME="${COMPANY_NAME}" PRODUCT_NAME="${PRODUCT_NAME}"
+
 FROM scratch AS desktop-common
     ARG BUILD_ROOT
+
+    COPY --from=notices /notices/ /
 
     COPY --from=sdkjs-desktop ${BUILD_ROOT} /editors/
     # Desktop only loads the main editors, never the mobile ones
