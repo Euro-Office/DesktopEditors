@@ -315,7 +315,6 @@ jobs:
         with:
           mode: record
           submodules: . core sdkjs web-apps sdkjs-forms desktop-sdk desktop-apps
-          token: ${{ secrets.LICENCE_TOOLING_TOKEN }}
 
   build-common:
     name: build-common (${{ matrix.brand.name }})

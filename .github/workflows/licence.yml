@@ -7,7 +7,8 @@
 # upstream files we changed, the SPDX pair on new files, the licence files)
 # with the header gates of licence-modification-tooling, on pull requests to
 # and pushes of the default branch only (older stable branches predate the
-# notices). Only for the component repositories listed in its relicence.conf.
+# notices), forks included. Only for the component repositories listed in its
+# relicence.conf.
 # Details:
 # https://github.com/Euro-Office/.github/blob/main/actions/licence/action.yml
 #
@@ -38,5 +39,3 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: Euro-Office/.github/actions/licence@main # zizmor: ignore[unpinned-uses] organization action, pins the tooling itself
-        with:
-          token: ${{ secrets.LICENCE_TOOLING_TOKEN }}
