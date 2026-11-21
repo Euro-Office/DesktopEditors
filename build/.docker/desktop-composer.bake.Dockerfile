@@ -15,6 +15,7 @@ FROM ubuntu:24.04 AS notices
     COPY core/MODIFICATIONS.txt /src/core/
     COPY core/3DPARTY.md /src/core/
     COPY core/LICENSES/ /src/core/LICENSES/
+    COPY core/Common/3dParty/cef/nc-build.py /src/core/Common/3dParty/cef/
     COPY sdkjs/MODIFICATIONS.txt /src/sdkjs/
     COPY web-apps/MODIFICATIONS.txt /src/web-apps/
     COPY sdkjs-forms/MODIFICATIONS.txt /src/sdkjs-forms/
