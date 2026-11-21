@@ -72,7 +72,8 @@ for tool in x2t allfontsgen allthemesgen; do
     fi
 done
 
-for f in index.html editors fonts providers converter NOTICE MODIFICATIONS.txt; do
+NOTICE_FILES="LICENSE LICENSE-CC.txt 3DPARTYLICENSE NOTICE MODIFICATIONS.txt"
+for f in index.html editors fonts providers converter ${NOTICE_FILES}; do
     if [ ! -e "${PAYLOAD_DIR}/${f}" ]; then
         echo "error: ${PAYLOAD_DIR}/${f} not found - build/extract the desktop-common" 1>&2
         echo "web payload first (see Prerequisites in build/macos/README.md for the" 1>&2
@@ -83,7 +84,7 @@ done
 
 echo "==> Merging web payload"
 cp "${PAYLOAD_DIR}/index.html" "${STAGE_DIR}/index.html"
-cp "${PAYLOAD_DIR}/NOTICE" "${PAYLOAD_DIR}/MODIFICATIONS.txt" "${STAGE_DIR}/"
+for f in ${NOTICE_FILES}; do cp "${PAYLOAD_DIR}/${f}" "${STAGE_DIR}/"; done
 rm -rf "${STAGE_DIR}/editors" "${STAGE_DIR}/fonts" "${STAGE_DIR}/providers"
 cp -R "${PAYLOAD_DIR}/editors" "${STAGE_DIR}/editors"
 cp -R "${PAYLOAD_DIR}/fonts" "${STAGE_DIR}/fonts"

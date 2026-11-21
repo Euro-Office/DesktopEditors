@@ -4,7 +4,7 @@
 # docker-bake.hcl file in this monorepo.
 # ==============================================================================
 
-# NOTICE and the combined MODIFICATIONS.txt for the Windows and macOS payload
+# The licence files, NOTICE and the combined MODIFICATIONS.txt for the Windows and macOS payload
 FROM ubuntu:24.04 AS notices
     ARG COMPANY_NAME
     ARG PRODUCT_NAME
