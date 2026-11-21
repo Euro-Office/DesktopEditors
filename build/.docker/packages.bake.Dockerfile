@@ -52,9 +52,11 @@ FROM ubuntu:24.04 AS package
     # Upstream packaging repo
     COPY desktop-apps/package/ /desktop-editors-package/
 
-    # Records combined into the packaged MODIFICATIONS.txt
+    # Records combined into the packaged MODIFICATIONS.txt, core's third-party list for 3DPARTYLICENSE
     COPY MODIFICATIONS.txt /src/
     COPY core/MODIFICATIONS.txt /src/core/
+    COPY core/3DPARTY.md /src/core/
+    COPY core/LICENSES/ /src/core/LICENSES/
     COPY sdkjs/MODIFICATIONS.txt /src/sdkjs/
     COPY web-apps/MODIFICATIONS.txt /src/web-apps/
     COPY sdkjs-forms/MODIFICATIONS.txt /src/sdkjs-forms/
