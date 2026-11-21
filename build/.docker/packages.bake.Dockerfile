@@ -58,6 +58,7 @@ FROM ubuntu:24.04 AS package
     COPY core/3DPARTY.md /src/core/
     COPY core/LICENSES/ /src/core/LICENSES/
     COPY core/Common/3dParty/cef/nc-build.py /src/core/Common/3dParty/cef/
+    COPY core/Common/3dParty/qt/nc-build.py /src/core/Common/3dParty/qt/
     COPY sdkjs/MODIFICATIONS.txt /src/sdkjs/
     COPY web-apps/MODIFICATIONS.txt /src/web-apps/
     COPY sdkjs-forms/MODIFICATIONS.txt /src/sdkjs-forms/
