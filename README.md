@@ -92,6 +92,8 @@ Please keep contributions compatible with the project's AGPL v3 license.
 
 ## License 📄
 
-Desktop Editors is licensed under the GNU Affero Public License, version 3.0, ensuring its transparency and commitment to the open-source community.
+Euro-Office Desktop Editors is based on the original ONLYOFFICE software developed by Ascensio System SIA ([ONLYOFFICE/DesktopEditors](https://github.com/ONLYOFFICE/DesktopEditors)). Euro-Office is not affiliated with, endorsed by, or sponsored by Ascensio System SIA. ONLYOFFICE is a trademark of Ascensio System SIA.
+
+Desktop Editors is licensed under the GNU Affero General Public License v3.0 with the additional terms in [LICENSE](LICENSE). The changes made by the Euro-Office contributors are listed in `MODIFICATIONS.txt` here and in each component submodule.
 
   [1]: https://github.com/Euro-Office/DocumentServer
