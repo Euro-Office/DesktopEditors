@@ -66,6 +66,8 @@ jobs:
       pull-requests: read
     outputs:
       brands: ${{ steps.plan.outputs.brands }}
+      updater: ${{ steps.plan.outputs.updater }}
+      updater_test: ${{ steps.plan.outputs.updater_test }}
     steps:
       - name: Choose brands
         id: plan
@@ -81,7 +83,9 @@ jobs:
           # extra_bake_files_linux to ./build/linux (one level deeper).
           # nextcloud-office on Windows is only a signing bundle here; it is
           # signed and packaged on the signing server (build/windows/sign-package.ps1).
-          # In-app updates: <vars_prefix>_UPDATE_PUBLIC_KEY, feed in release_repo.
+          # In-app updates: with updater, releases check the feed in release_repo
+          # (key <vars_prefix>_UPDATE_PUBLIC_KEY); with updater_test, other builds
+          # check the updater-test pre-release (key UPDATE_TEST_PUBLIC_KEY).
           BRANDS: |
             [
               {
@@ -100,6 +104,8 @@ jobs:
                 "extra_bake_files_linux": "",
                 "extra_targets_linux": "",
                 "sign": false,
+                "updater": true,
+                "updater_test": true,
                 "vars_prefix": "EURO_OFFICE",
                 "release_repo": "${{ github.repository }}",
                 "xcode_project": "desktop-apps/macos/Euro-Office.xcodeproj",
@@ -127,6 +133,8 @@ jobs:
                 "extra_bake_files_linux": "",
                 "extra_targets_linux": "",
                 "sign": true,
+                "updater": true,
+                "updater_test": false,
                 "vars_prefix": "NEXTCLOUD_OFFICE",
                 "release_repo": "nextcloud-releases/Office-DesktopEditors",
                 "xcode_project": "desktop-apps/macos/Euro-Office.xcodeproj",
@@ -153,6 +161,9 @@ jobs:
             brands=$(jq -c '[.[] | select(.name == "euro-office")]' <<<"$BRANDS")
           fi
           echo "brands=$brands" >> "$GITHUB_OUTPUT"
+          # Brands whose builds get an updater (for the jobs that publish feeds)
+          echo "updater=$(jq -c '[.[] | select(.updater) | .name]' <<<"$brands")" >> "$GITHUB_OUTPUT"
+          echo "updater_test=$(jq -c '[.[] | select(.updater_test) | .name]' <<<"$brands")" >> "$GITHUB_OUTPUT"
 
   version:
     runs-on: ubuntu-latest
@@ -175,11 +186,13 @@ jobs:
           echo "ref_name=$(echo "$GITHUB_REF_NAME" | tr '/' '-')" >> "$GITHUB_OUTPUT"
           echo "sha_short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           # product_version, build_number and update_version (see the script)
+          # Captured first: a failing script must fail the step (no pipefail here)
           if [ "${{ startsWith(github.ref, 'refs/tags/') }}" = true ]; then
-            build/version.sh --tag "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
+            versions=$(build/version.sh --tag "$GITHUB_REF_NAME")
           else
-            build/version.sh --dev "$GITHUB_RUN_NUMBER" | tee -a "$GITHUB_OUTPUT"
+            versions=$(build/version.sh --dev "$GITHUB_RUN_NUMBER")
           fi
+          echo "$versions" | tee -a "$GITHUB_OUTPUT"
 
   # ─────────────────────────────────────────────────────────────
   # BUILD (common / Linux / Docker / WASM)
@@ -469,8 +482,9 @@ jobs:
       PYTHONUTF8: "1"
       # In-app updates. Releases: the brand's key and the feed of its latest
       # release. Other builds: the test key and the updater-test pre-release
-      # (see updater-test-release). No key, no updater.
-      UPDATE_PUBLIC_KEY: ${{ startsWith(github.ref, 'refs/tags/') && vars[format('{0}_UPDATE_PUBLIC_KEY', matrix.brand.vars_prefix)] || !startsWith(github.ref, 'refs/tags/') && vars.UPDATE_TEST_PUBLIC_KEY || '' }}
+      # (see updater-test-release). The brand's updater / updater_test switch
+      # and the key both decide: no key, no updater.
+      UPDATE_PUBLIC_KEY: ${{ startsWith(github.ref, 'refs/tags/') && matrix.brand.updater && vars[format('{0}_UPDATE_PUBLIC_KEY', matrix.brand.vars_prefix)] || !startsWith(github.ref, 'refs/tags/') && matrix.brand.updater_test && vars.UPDATE_TEST_PUBLIC_KEY || '' }}
       UPDATE_FEED_URL: ${{ startsWith(github.ref, 'refs/tags/') && format('https://github.com/{0}/releases/latest/download/{1}-appcast-windows.xml', matrix.brand.release_repo, matrix.brand.name) || format('https://github.com/{0}/releases/download/updater-test/{1}-appcast-windows.xml', github.repository, matrix.brand.name) }}
       # A directory saved as one Actions cache: sccache's own GitHub backend
       # stores every object as a cache entry of its own
@@ -864,8 +878,9 @@ jobs:
       DMG_PATH: build/macos/out/${{ matrix.brand.package_name }}-${{ needs.version.outputs.product_version }}-${{ needs.version.outputs.build_number }}-macos-arm64.dmg
       # In-app updates. Releases: the brand's key and the feed of its latest
       # release. Other builds: the test key and the updater-test pre-release
-      # (see updater-test-release). No key, no updater.
-      UPDATE_PUBLIC_KEY: ${{ startsWith(github.ref, 'refs/tags/') && vars[format('{0}_UPDATE_PUBLIC_KEY', matrix.brand.vars_prefix)] || !startsWith(github.ref, 'refs/tags/') && vars.UPDATE_TEST_PUBLIC_KEY || '' }}
+      # (see updater-test-release). The brand's updater / updater_test switch
+      # and the key both decide: no key, no updater.
+      UPDATE_PUBLIC_KEY: ${{ startsWith(github.ref, 'refs/tags/') && matrix.brand.updater && vars[format('{0}_UPDATE_PUBLIC_KEY', matrix.brand.vars_prefix)] || !startsWith(github.ref, 'refs/tags/') && matrix.brand.updater_test && vars.UPDATE_TEST_PUBLIC_KEY || '' }}
       UPDATE_FEED_URL: ${{ startsWith(github.ref, 'refs/tags/') && format('https://github.com/{0}/releases/latest/download/{1}-appcast-macos.xml', matrix.brand.release_repo, matrix.brand.name) || format('https://github.com/{0}/releases/download/updater-test/{1}-appcast-macos.xml', github.repository, matrix.brand.name) }}
     steps:
       - name: Checkout fork repository (with submodules)
@@ -1139,8 +1154,10 @@ jobs:
   # ─────────────────────────────────────────────────────────────
   updater-test-release:
     runs-on: ubuntu-latest
-    needs: [build-windows, build-macos]
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_updater_test
+    needs: [plan, build-windows, build-macos]
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.publish_updater_test &&
+      contains(fromJSON(needs.plan.outputs.updater_test), 'euro-office')
     permissions:
       contents: write
     env:
@@ -1177,10 +1194,11 @@ jobs:
   # is code-signed by hand later; run update-feeds.yml for it afterwards.
   # ─────────────────────────────────────────────────────────────
   update-feeds:
-    needs: [version, publish-release, updater-test-release]
+    needs: [plan, version, publish-release, updater-test-release]
     if: >-
       always() &&
-      ((startsWith(github.ref, 'refs/tags/') && needs.publish-release.result == 'success') ||
+      ((startsWith(github.ref, 'refs/tags/') && needs.publish-release.result == 'success' &&
+        contains(fromJSON(needs.plan.outputs.updater), 'euro-office')) ||
        needs.updater-test-release.result == 'success')
     permissions:
       contents: write

@@ -92,7 +92,7 @@ jobs:
         if: steps.keys.outputs.skip != 'true'
         run: |
           set -euo pipefail
-          pip install --quiet cryptography
+          pip install --quiet --require-hashes --only-binary=:all: -r build/updates/requirements.txt
           # The version the builds compare with the feed's
           if [ -z "$UPDATE_VERSION" ]; then
             UPDATE_VERSION=$(build/version.sh --tag "$TAG" | sed -n 's/^update_version=//p')

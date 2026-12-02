@@ -119,9 +119,12 @@ and `dev.1`. They can be overridden locally:
 
 ### In-app updates (Windows, macOS)
 
-Sparkle (macOS) and WinSparkle (Windows) read a signed feed. A build has an
-updater only when it gets a public key; make a key pair with
-`build/updates/appcast.py genkey`.
+Sparkle (macOS) and WinSparkle (Windows) read a signed feed. A brand's
+releases have an updater when its `updater` field in the build workflow's
+brand list is true and its public key is set; other builds when `updater_test`
+is true (Euro-Office only, since only its packages go to `updater-test`) and
+the test key is set. Make a key pair with `build/updates/appcast.py genkey`.
+`build/updates/test_versions.py` checks that the versions sort as releases do.
 
 | Repository setting                        | Kind     | Used by                                       |
 | ----------------------------------------- | -------- | --------------------------------------------- |
