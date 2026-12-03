@@ -313,6 +313,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: Euro-Office/.github/actions/licence@main # zizmor: ignore[unpinned-uses] organization action, pins the tooling itself
+        # Off tags a failed record ships the committed note instead of stopping the build
+        continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/') }}
         with:
           mode: record
           submodules: . core sdkjs web-apps sdkjs-forms desktop-sdk desktop-apps
@@ -337,6 +339,7 @@ jobs:
           token: ${{ secrets.EURO_OFFICE_MIRROR_TOKEN }}
 
       - name: Put in the licence records of this build
+        continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: licence-records
@@ -750,6 +753,7 @@ jobs:
           token: ${{ secrets.EURO_OFFICE_MIRROR_TOKEN }}
 
       - name: Put in the licence records of this build
+        continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: licence-records
