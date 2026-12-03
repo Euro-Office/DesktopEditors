@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: Euro-Office contributors
+
 # Stages a built desktop-sdk output tree for the Euro-Office-arm Xcode build.
 #
 # Mirrors the "overlay the common payload + generate fonts/theme thumbnails"

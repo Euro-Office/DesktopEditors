@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: Euro-Office contributors
+
 # Packages a built Euro-Office.app into a distributable .dmg, using appdmg
 # and the config/assets in desktop-apps/macos/fastlane/resources/. Not part
 # of the three build steps in build/macos/README.md - this is an optional
