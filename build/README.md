@@ -117,6 +117,35 @@ and `dev.1`. They can be overridden locally:
 | `BUILD_NUMBER`                    | build identifier                         | `dev.1`                |
 | `COMPANY_NAME` / `PRODUCT_NAME`   | shown in the app's About page            | `Euro-Office` / `DesktopEditors` |
 
+### In-app updates (Windows, macOS)
+
+Sparkle (macOS) and WinSparkle (Windows) read a signed feed. A brand's
+releases have an updater when its `updater` field in the build workflow's
+brand list is true and its public key is set; other builds when `updater_test`
+is true (Euro-Office only, since only its packages go to `updater-test`) and
+the test key is set. Make a key pair with `build/updates/appcast.py genkey`.
+`build/updates/test_versions.py` checks that the versions sort as releases do.
+
+| Repository setting                        | Kind     | Used by                                       |
+| ----------------------------------------- | -------- | --------------------------------------------- |
+| `UPDATE_TEST_PUBLIC_KEY`                  | variable | builds of no tag                              |
+| `UPDATE_TEST_PRIVATE_KEY`                 | secret   | manual runs with `publish_updater_test`       |
+| `EURO_OFFICE_UPDATE_PUBLIC_KEY`           | variable | Euro-Office releases                          |
+| `EURO_OFFICE_UPDATE_PRIVATE_KEY`          | secret   | `update-feeds` on tags                        |
+| `NEXTCLOUD_OFFICE_UPDATE_PUBLIC_KEY`      | variable | Nextcloud Office releases                     |
+| `NEXTCLOUD_OFFICE_UPDATE_PRIVATE_KEY`     | secret   | `update-feeds.yml`, run by hand               |
+
+The feeds sign the files on the release, so they come last. Euro-Office
+releases get them from the build workflow. Nextcloud Office is code-signed by
+hand (`windows/sign-package.ps1`), so once its signed files are uploaded run
+`gh workflow run update-feeds.yml -f tag=<tag> -f brand=nextcloud-office`.
+
+Releases look for updates in the brand's latest release
+(`releases/latest/download/<brand>-appcast-<macos|windows>.xml`), other builds
+in this repository's `updater-test` pre-release. To test: run the workflow by
+hand with `publish_updater_test` twice and update the first build to the
+second.
+
 ## Where to go next
 
 - Building on **[Linux](./linux/README.md)**
