@@ -8,6 +8,9 @@
 FROM ubuntu:24.04 AS notices
     ARG COMPANY_NAME
     ARG PRODUCT_NAME
+    ARG PRODUCT_VERSION
+    ARG BUILD_NUMBER
+    ARG BUILD_COMMITS
     RUN apt-get update && \
         DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends make m4 && \
         rm -rf /var/lib/apt/lists/*
@@ -24,7 +27,8 @@ FROM ubuntu:24.04 AS notices
     COPY desktop-apps/MODIFICATIONS.txt /src/desktop-apps/
     COPY desktop-apps/package/ /src/desktop-apps/package/
     RUN make -C /src/desktop-apps/package notices NOTICES_DIR=/notices \
-            COMPANY_NAME="${COMPANY_NAME}" PRODUCT_NAME="${PRODUCT_NAME}"
+            COMPANY_NAME="${COMPANY_NAME}" PRODUCT_NAME="${PRODUCT_NAME}" \
+            PRODUCT_VERSION="${PRODUCT_VERSION}" BUILD_NUMBER="${BUILD_NUMBER}" BUILD_COMMITS="${BUILD_COMMITS}"
 
 FROM scratch AS desktop-common
     ARG BUILD_ROOT

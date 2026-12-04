@@ -768,6 +768,10 @@ jobs:
           mkdir -p ./build/linux/common
           tar -xf ./build/linux/common.tar -C ./build/linux/common
 
+      - name: Record build commits
+        shell: bash
+        run: echo "BUILD_COMMITS=DesktopEditors=$(git rev-parse HEAD) $(git submodule foreach --quiet 'echo $name=$(git rev-parse HEAD)' | tr '\n' ' ')" >> "$GITHUB_ENV"
+
       - name: Debug workspace
         run: |
           echo "workspace: ${{ github.workspace }}"
