@@ -75,6 +75,11 @@ variable "SUPPORT_MAIL" {
   default = ""
 }
 
+# "DesktopEditors=<sha> core=<sha> ...", named in NOTICE; empty for local builds
+variable "BUILD_COMMITS" {
+  default = ""
+}
+
 # ──────────────────────────────────────────────
 # BUILD GROUPS
 # ──────────────────────────────────────────────
@@ -163,6 +168,7 @@ target "packages" {
     PUBLISHER_NAME = "${PUBLISHER_NAME}"
     PUBLISHER_URL  = "${PUBLISHER_URL}"
     SUPPORT_MAIL   = "${SUPPORT_MAIL}"
+    BUILD_COMMITS  = "${BUILD_COMMITS}"
   }
   contexts = {
     desktop-linux = "target:desktop-linux"
