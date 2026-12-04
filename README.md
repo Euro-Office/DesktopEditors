@@ -1,4 +1,3 @@
-[![License: AGPL-3.0-only with additional terms](https://img.shields.io/badge/License-AGPL--3.0--only%20with%20additional%20terms-green.svg?style=flat)](LICENSE)
 ![Platforms Windows | macOS | Linux](https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat)
 
 ## Welcome to the Desktop Editors repo!
