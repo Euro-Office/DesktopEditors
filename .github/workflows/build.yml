@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: Euro-Office contributors
+
 name: Build (Windows/Linux/macOS)
 
 on:
@@ -11,6 +14,11 @@ on:
   # the private submodules + the brand repo) is empty and the build hard-fails.
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_updater_test:
+        description: Publish the Euro-Office Windows/macOS packages to the updater-test pre-release, where builds of no tag look for updates
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -73,6 +81,8 @@ jobs:
       pull-requests: read
     outputs:
       brands: ${{ steps.plan.outputs.brands }}
+      updater: ${{ steps.plan.outputs.updater }}
+      updater_test: ${{ steps.plan.outputs.updater_test }}
     steps:
       - name: Choose brands
         id: plan
@@ -88,6 +98,9 @@ jobs:
           # extra_bake_files_linux to ./build/linux (one level deeper).
           # nextcloud-office on Windows is only a signing bundle here; it is
           # signed and packaged on the signing server (build/windows/sign-package.ps1).
+          # In-app updates: with updater, releases check the feed in release_repo
+          # (key <vars_prefix>_UPDATE_PUBLIC_KEY); with updater_test, other builds
+          # check the updater-test pre-release (key UPDATE_TEST_PUBLIC_KEY).
           BRANDS: |
             [
               {
@@ -106,6 +119,10 @@ jobs:
                 "extra_bake_files_linux": "",
                 "extra_targets_linux": "",
                 "sign": false,
+                "updater": true,
+                "updater_test": true,
+                "vars_prefix": "EURO_OFFICE",
+                "release_repo": "${{ github.repository }}",
                 "xcode_project": "desktop-apps/macos/Euro-Office.xcodeproj",
                 "xcode_scheme": "Euro-Office-arm",
                 "app_bundle": "Euro-Office.app",
@@ -131,6 +148,10 @@ jobs:
                 "extra_bake_files_linux": "",
                 "extra_targets_linux": "",
                 "sign": true,
+                "updater": true,
+                "updater_test": false,
+                "vars_prefix": "NEXTCLOUD_OFFICE",
+                "release_repo": "nextcloud-releases/Office-DesktopEditors",
                 "xcode_project": "desktop-apps/macos/Euro-Office.xcodeproj",
                 "xcode_scheme": "Euro-Office-arm",
                 "app_bundle": "Nextcloud Office.app",
@@ -155,6 +176,9 @@ jobs:
             brands=$(jq -c '[.[] | select(.name == "euro-office")]' <<<"$BRANDS")
           fi
           echo "brands=$brands" >> "$GITHUB_OUTPUT"
+          # Brands whose builds get an updater (for the jobs that publish feeds)
+          echo "updater=$(jq -c '[.[] | select(.updater) | .name]' <<<"$brands")" >> "$GITHUB_OUTPUT"
+          echo "updater_test=$(jq -c '[.[] | select(.updater_test) | .name]' <<<"$brands")" >> "$GITHUB_OUTPUT"
 
   version:
     # A private copy builds pull requests and manual runs only; its main just
@@ -167,6 +191,7 @@ jobs:
       build_number:         ${{ steps.meta.outputs.build_number }}
       ref_name:             ${{ steps.meta.outputs.ref_name }}
       sha_short:            ${{ steps.meta.outputs.sha_short }}
+      update_version:       ${{ steps.meta.outputs.update_version }}
     steps:
       # Shallow, no submodules — this job only needs the VERSION file.
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -177,47 +202,16 @@ jobs:
       - name: Compute version
         id: meta
         run: |
-          REF_NAME=$(echo "$GITHUB_REF_NAME" | tr '/' '-')
-          echo "ref_name=${REF_NAME}" >> $GITHUB_OUTPUT
+          echo "ref_name=$(echo "$GITHUB_REF_NAME" | tr '/' '-')" >> "$GITHUB_OUTPUT"
           echo "sha_short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-
-          IS_TAG=${{ startsWith(github.ref, 'refs/tags/') }}
-
-          # Parse PRODUCT_VERSION / BUILD_NUMBER from the git tag.
-          # Supported formats:
-          #   v9.3.1-rc.1  → product_version=9.3.1  build_number=0~rc.1
-          #   v9.3.1       → product_version=9.3.1  build_number=0
-          #   v9.3.1-1     → product_version=9.3.1  build_number=1
-          # The "0~" prefix sorts a prerelease before the final release
-          # (9.3.1-0~rc.1 < 9.3.1-0) in both dpkg and rpm; a patch build
-          # sorts after it (9.3.1-0 < 9.3.1-1).
-          # Fall back to the VERSION file for non-tag builds.
-          if [[ "$IS_TAG" == "true" && "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-([1-9][0-9]*)$ ]]; then
-            echo "product_version=${BASH_REMATCH[1]}" >> $GITHUB_OUTPUT
-            echo "build_number=${BASH_REMATCH[2]}" >> $GITHUB_OUTPUT
-          elif [[ "$IS_TAG" == "true" && "$GITHUB_REF_NAME" =~ ^v([^-]+)-(.+)$ ]]; then
-            echo "product_version=${BASH_REMATCH[1]}" >> $GITHUB_OUTPUT
-            echo "build_number=0~${BASH_REMATCH[2]}" >> $GITHUB_OUTPUT
-          elif [[ "$IS_TAG" == "true" && "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
-            echo "product_version=${BASH_REMATCH[1]}" >> $GITHUB_OUTPUT
-            echo "build_number=0" >> $GITHUB_OUTPUT
-          elif [[ "$IS_TAG" == "true" ]]; then
-            echo "::error::Unsupported tag format: $GITHUB_REF_NAME (expected vX.Y.Z or vX.Y.Z-ID)"
-            exit 1
+          # product_version, build_number and update_version (see the script)
+          # Captured first: a failing script must fail the step (no pipefail here)
+          if [ "${{ startsWith(github.ref, 'refs/tags/') }}" = true ]; then
+            versions=$(build/version.sh --tag "$GITHUB_REF_NAME")
           else
-            VERSION_FILE=$(cat VERSION.txt 2>/dev/null | tr -d '[:space:]')
-            # Split like a tag: release PRs carry 9.3.6-rc.1 → version=9.3.6 build=0~rc.1
-            if [[ "${VERSION_FILE}" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-([1-9][0-9]*)$ ]]; then
-              echo "product_version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
-              echo "build_number=${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
-            elif [[ "${VERSION_FILE}" =~ ^([^-]+)-(.+)$ ]]; then
-              echo "product_version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
-              echo "build_number=0~${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
-            else
-              echo "product_version=${VERSION_FILE}" >> $GITHUB_OUTPUT
-              echo "build_number=${{ env.BUILD_NUMBER }}" >> $GITHUB_OUTPUT
-            fi
+            versions=$(build/version.sh --dev "$GITHUB_RUN_NUMBER")
           fi
+          echo "$versions" | tee -a "$GITHUB_OUTPUT"
 
   # ─────────────────────────────────────────────────────────────
   # BUILD (common / Linux / Docker / WASM)
@@ -323,10 +317,29 @@ jobs:
           compression-level: 0          # already gzipped
           retention-days: 7
 
+  # The committed MODIFICATIONS.txt of each repository is only a note; every
+  # build ships the full records written for its pinned commits.
+  licence-records:
+    if: github.event_name != 'push' || github.repository == 'Euro-Office/DesktopEditors'
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: Euro-Office/.github/actions/licence@main # zizmor: ignore[unpinned-uses] organization action, pins the tooling itself
+        # Off tags a failed record ships the committed note instead of stopping the build
+        continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        with:
+          mode: record
+          submodules: . core sdkjs web-apps sdkjs-forms desktop-sdk desktop-apps
+
   build-common:
     name: build-common (${{ matrix.brand.name }})
     runs-on: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
-    needs: [plan, version, brand-assets, wait-for-core-wasm]
+    needs: [plan, version, brand-assets, wait-for-core-wasm, licence-records]
     permissions:
       contents: write
       packages: write
@@ -352,6 +365,12 @@ jobs:
           path: .
           submodules: recursive
           token: ${{ secrets.EURO_OFFICE_MIRROR_TOKEN }}
+
+      - name: Put in the licence records of this build
+        continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: licence-records
 
       - name: Record build commits
         shell: bash
@@ -519,6 +538,12 @@ jobs:
         brand: ${{ fromJSON(needs.plan.outputs.brands) }}
     env:
       PYTHONUTF8: "1"
+      # In-app updates. Releases: the brand's key and the feed of its latest
+      # release. Other builds: the test key and the updater-test pre-release
+      # (see updater-test-release). The brand's updater / updater_test switch
+      # and the key both decide: no key, no updater.
+      UPDATE_PUBLIC_KEY: ${{ startsWith(github.ref, 'refs/tags/') && matrix.brand.updater && vars[format('{0}_UPDATE_PUBLIC_KEY', matrix.brand.vars_prefix)] || !startsWith(github.ref, 'refs/tags/') && matrix.brand.updater_test && vars.UPDATE_TEST_PUBLIC_KEY || '' }}
+      UPDATE_FEED_URL: ${{ startsWith(github.ref, 'refs/tags/') && format('https://github.com/{0}/releases/latest/download/{1}-appcast-windows.xml', matrix.brand.release_repo, matrix.brand.name) || format('https://github.com/{0}/releases/download/updater-test/{1}-appcast-windows.xml', github.repository, matrix.brand.name) }}
       # A directory saved as one Actions cache: sccache's own GitHub backend
       # stores every object as a cache entry of its own
       SCCACHE_DIR: ${{ github.workspace }}/.sccache
@@ -668,7 +693,10 @@ jobs:
             -VcToolsVersion '${{ matrix.arch == 'arm64' && '14.44' || '' }}' `
             -Target standalone `
             -CompanyName "${{ matrix.brand.company_name }}" `
-            -ProductName "${{ matrix.brand.product_name }}"
+            -ProductName "${{ matrix.brand.product_name }}" `
+            -UpdateFeedUrl $(if ($env:UPDATE_PUBLIC_KEY) { $env:UPDATE_FEED_URL } else { '' }) `
+            -UpdatePublicKey "$env:UPDATE_PUBLIC_KEY" `
+            -UpdateVersion "${{ needs.version.outputs.update_version }}"
 
       # Both brands of an arch share the key: the second save is skipped.
       # Not empty: an exact hit would never be saved again.
@@ -715,7 +743,7 @@ jobs:
             desktop-apps/package/inno/*-windows-*.exe
             desktop-apps/package/advinst/*.msi
           # Kept longer on tags for the publish jobs and the manual signing.
-          retention-days: ${{ startsWith(github.ref, 'refs/tags/') && 30 || 7 }}
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/') && 30 || 3 }}
 
       # Input for build/windows/sign-package.ps1 on the signing server, which
       # signs the binaries and builds + signs the ZIP and Inno installer.
@@ -726,7 +754,7 @@ jobs:
           path: windows-signing-bundle.tar
           if-no-files-found: error
           # Kept longer on tags for the publish jobs and the manual signing.
-          retention-days: ${{ startsWith(github.ref, 'refs/tags/') && 30 || 7 }}
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/') && 30 || 1 }}
 
   # ─────────────────────────────────────────────────────────────
   # BUILD (Linux)
@@ -776,6 +804,12 @@ jobs:
           path: build/brands/nextcloud-office-brand
           token: ${{ secrets.EURO_OFFICE_MIRROR_TOKEN }}
 
+      - name: Put in the licence records of this build
+        continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: licence-records
+
       - uses: actions/download-artifact@v4
         with:
           name: common-files-${{ matrix.brand.name }}
@@ -785,6 +819,10 @@ jobs:
         run: |
           mkdir -p ./build/linux/common
           tar -xf ./build/linux/common.tar -C ./build/linux/common
+
+      - name: Record build commits
+        shell: bash
+        run: echo "BUILD_COMMITS=DesktopEditors=$(git rev-parse HEAD) $(git submodule foreach --quiet 'echo $name=$(git rev-parse HEAD)' | tr '\n' ' ')" >> "$GITHUB_ENV"
 
       - name: Debug workspace
         run: |
@@ -891,7 +929,7 @@ jobs:
             build/linux/deploy/packages/*.rpm
             build/linux/deploy/packages/*.tar.xz
           # Kept longer on tags for the publish jobs and the manual signing.
-          retention-days: ${{ startsWith(github.ref, 'refs/tags/') && 30 || 7 }}
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/') && 30 || 3 }}
 
   # ─────────────────────────────────────────────────────────────
   # BUILD (macOS)
@@ -928,6 +966,12 @@ jobs:
       SDK_BUILD_DIR: ${{ github.workspace }}/build-mac-sdk
       CCACHE_DIR: /Users/runner/.ccache
       DMG_PATH: build/macos/out/${{ matrix.brand.package_name }}-${{ needs.version.outputs.product_version }}-${{ needs.version.outputs.build_number }}-macos-arm64.dmg
+      # In-app updates. Releases: the brand's key and the feed of its latest
+      # release. Other builds: the test key and the updater-test pre-release
+      # (see updater-test-release). The brand's updater / updater_test switch
+      # and the key both decide: no key, no updater.
+      UPDATE_PUBLIC_KEY: ${{ startsWith(github.ref, 'refs/tags/') && matrix.brand.updater && vars[format('{0}_UPDATE_PUBLIC_KEY', matrix.brand.vars_prefix)] || !startsWith(github.ref, 'refs/tags/') && matrix.brand.updater_test && vars.UPDATE_TEST_PUBLIC_KEY || '' }}
+      UPDATE_FEED_URL: ${{ startsWith(github.ref, 'refs/tags/') && format('https://github.com/{0}/releases/latest/download/{1}-appcast-macos.xml', matrix.brand.release_repo, matrix.brand.name) || format('https://github.com/{0}/releases/download/updater-test/{1}-appcast-macos.xml', github.repository, matrix.brand.name) }}
     steps:
       - name: Fetch listed submodules from their private copies
         if: vars.PRIVATE_SUBMODULES != ''
@@ -1040,7 +1084,9 @@ jobs:
           ./desktop-apps/macos/apply-branding.sh \
             --company-name "${{ matrix.brand.company_name }}" \
             --product-name "${{ matrix.brand.product_name }}" \
-            --version "${{ needs.version.outputs.product_version }}"
+            --version "${{ needs.version.outputs.product_version }}" \
+            --bundle-version "${{ needs.version.outputs.update_version }}" \
+            ${UPDATE_PUBLIC_KEY:+--update-feed-url "$UPDATE_FEED_URL" --update-public-key "$UPDATE_PUBLIC_KEY"}
 
       - name: Build the Xcode project
         run: |
@@ -1064,7 +1110,7 @@ jobs:
           name: macos-packages-${{ matrix.brand.name }}-arm64
           path: ${{ env.DMG_PATH }}
           # Kept longer on tags for the publish jobs and the manual signing.
-          retention-days: ${{ startsWith(github.ref, 'refs/tags/') && 30 || 7 }}
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/') && 30 || 3 }}
 
   # The one required check: brand jobs come and go with the plan, so the
   # ruleset can't list them. Skipped counts as failed here (none should skip).
@@ -1221,6 +1267,69 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" -R "$REPO" "${flags[@]}" "${assets[@]}"
           fi
+
+  # ─────────────────────────────────────────────────────────────
+  # UPDATER TEST - manual runs with publish_updater_test put this build's
+  # euro-office Windows/macOS packages on the updater-test pre-release,
+  # where builds of no tag look for updates (feeds: update-feeds below)
+  # ─────────────────────────────────────────────────────────────
+  updater-test-release:
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
+    needs: [plan, build-windows, build-macos]
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.publish_updater_test &&
+      contains(fromJSON(needs.plan.outputs.updater_test), 'euro-office')
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      TAG: updater-test
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-packages-euro-office-*'
+          path: dist
+          merge-multiple: true
+
+      - name: Replace the updater-test packages
+        run: |
+          set -euo pipefail
+          notes="Test of in-app updates, from run $GITHUB_RUN_ID. Not a release."
+          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+            # Only this build's packages: the feed must offer nothing else
+            gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name' |
+              while read -r name; do gh release delete-asset "$TAG" "$name" -R "$REPO" --yes; done
+            gh release edit "$TAG" -R "$REPO" --notes "$notes"
+          else
+            gh release create "$TAG" -R "$REPO" --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "Updater test" --notes "$notes"
+          fi
+          mapfile -t files < <(find dist -name '*-macos-*.dmg' -o -name '*-windows-*.exe' | sort)
+          gh release upload "$TAG" -R "$REPO" "${files[@]}"
+
+  # ─────────────────────────────────────────────────────────────
+  # UPDATE FEEDS - signed feeds for the euro-office Windows/macOS packages
+  # of a release (the apps read them through releases/latest/download/, so
+  # only stable releases are offered) or of updater-test. Nextcloud Office
+  # is code-signed by hand later; run update-feeds.yml for it afterwards.
+  # ─────────────────────────────────────────────────────────────
+  update-feeds:
+    needs: [plan, version, publish-release, updater-test-release]
+    if: >-
+      always() &&
+      ((startsWith(github.ref, 'refs/tags/') && needs.publish-release.result == 'success' &&
+        contains(fromJSON(needs.plan.outputs.updater), 'euro-office')) ||
+       needs.updater-test-release.result == 'success')
+    permissions:
+      contents: write
+    uses: ./.github/workflows/update-feeds.yml
+    with:
+      tag: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'updater-test' }}
+      brand: euro-office
+      test: ${{ !startsWith(github.ref, 'refs/tags/') }}
+      update_version: ${{ needs.version.outputs.update_version }}
+    secrets: inherit
 
   # ─────────────────────────────────────────────────────────────
   # PUBLISH - nextcloud-office to nextcloud-releases/Office-DesktopEditors

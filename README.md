@@ -1,4 +1,3 @@
-[![License](https://img.shields.io/badge/License-GNU%20AGPL%20V3-green.svg?style=flat)](https://www.gnu.org/licenses/agpl-3.0.en.html)
 ![Platforms Windows | macOS | Linux](https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg?style=flat)
 
 ## Welcome to the Desktop Editors repo!
@@ -92,6 +91,8 @@ Please keep contributions compatible with the project's AGPL v3 license.
 
 ## License 📄
 
-Desktop Editors is licensed under the GNU Affero Public License, version 3.0, ensuring its transparency and commitment to the open-source community.
+Euro-Office Desktop Editors is based on the original ONLYOFFICE software developed by Ascensio System SIA ([ONLYOFFICE/DesktopEditors](https://github.com/ONLYOFFICE/DesktopEditors)). Euro-Office is not affiliated with, endorsed by, or sponsored by Ascensio System SIA. ONLYOFFICE is a trademark of Ascensio System SIA.
+
+Desktop Editors is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-only) with the additional terms under its Section 7 in [LICENSE](LICENSE): retention of notices and attribution, modification notices, legal notices in user interfaces, no trademark licence, and CC BY-SA 4.0 for non-code content. The changes made by the Euro-Office contributors are listed in `MODIFICATIONS.txt` here and in each component submodule.
 
   [1]: https://github.com/Euro-Office/DocumentServer

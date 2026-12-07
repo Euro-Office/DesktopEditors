@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: Euro-Office contributors
+
 # Stages a built desktop-sdk output tree for the Euro-Office-arm Xcode build.
 #
 # Mirrors the "overlay the common payload + generate fonts/theme thumbnails"
@@ -72,7 +75,8 @@ for tool in x2t allfontsgen allthemesgen; do
     fi
 done
 
-for f in index.html editors fonts providers converter; do
+NOTICE_FILES="LICENSE LICENSE-CC.txt 3DPARTYLICENSE NOTICE MODIFICATIONS.txt"
+for f in index.html editors fonts providers converter ${NOTICE_FILES}; do
     if [ ! -e "${PAYLOAD_DIR}/${f}" ]; then
         echo "error: ${PAYLOAD_DIR}/${f} not found - build/extract the desktop-common" 1>&2
         echo "web payload first (see Prerequisites in build/macos/README.md for the" 1>&2
@@ -83,6 +87,7 @@ done
 
 echo "==> Merging web payload"
 cp "${PAYLOAD_DIR}/index.html" "${STAGE_DIR}/index.html"
+for f in ${NOTICE_FILES}; do cp "${PAYLOAD_DIR}/${f}" "${STAGE_DIR}/"; done
 rm -rf "${STAGE_DIR}/editors" "${STAGE_DIR}/fonts" "${STAGE_DIR}/providers"
 cp -R "${PAYLOAD_DIR}/editors" "${STAGE_DIR}/editors"
 cp -R "${PAYLOAD_DIR}/fonts" "${STAGE_DIR}/fonts"

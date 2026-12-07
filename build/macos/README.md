@@ -101,7 +101,8 @@ STAGE=/path/to/staging-root  # arbitrary, doesn't need to exist yet - step 1 cre
 ## What `stage.sh` does
 
 In order: merge the CMake build's `package/` output into `converter/` → merge
-the web payload (`index.html`, `editors/`, `fonts/`, `providers/`, plus
+the web payload (`index.html`, `editors/`, `fonts/`, `providers/`, `LICENSE`,
+`LICENSE-CC.txt`, `3DPARTYLICENSE`, `NOTICE`, `MODIFICATIONS.txt`, plus
 `converter/`'s extra config/locale files) → run `allfontsgen` (native + web `AllFonts.js`, `font_selection.bin`)
 → run `allthemesgen` (slide-theme thumbnails) → move both generator
 binaries from `converter/` to `stage-generators/` so they don't ship.
