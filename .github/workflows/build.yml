@@ -468,6 +468,14 @@ jobs:
           PRODUCT_NAME: ${{ matrix.brand.product_name }}
           # ------------------
 
+      - name: Check plugin helpers in desktop-common
+        working-directory: ./build
+        run: |
+          files=$(tar -tvf common.tar)
+          for f in plugins.js plugins-ui.js plugins.css 3rd-Party.txt; do
+            grep -Eq "^-rw-r--r-- .* (\./)?editors/sdkjs-plugins/v1/$f$" <<<"$files" || { echo "::error::editors/sdkjs-plugins/v1/$f missing or not world-readable"; exit 1; }
+          done
+
       - uses: actions/upload-artifact@v4
         with:
           name: common-files-${{ matrix.brand.name }}

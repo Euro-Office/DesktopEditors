@@ -64,5 +64,8 @@ FROM scratch AS desktop-common
     COPY core-fonts/openoffice /fonts/openoffice
     COPY core-fonts/ASC.ttf    /fonts/ASC.ttf
 
-    # Create sdkjs-plugins dir in scratch image
-    WORKDIR /editors/sdkjs-plugins
+    # Plugin helpers: desktop-sdk copies sdkjs-plugins/v1 into the user plugin folder at start
+    ADD --chmod=a+rX --checksum=sha256:25a35bc1bbe734d33fa915b7b8c36452e0c62450369b215d9596e8eaddb72f98 https://raw.githubusercontent.com/Euro-Office/plugins/b5cf4939da855d130544e00715a965cb24453584/sdkjs-plugins/v1/plugins.js /editors/sdkjs-plugins/v1/plugins.js
+    ADD --chmod=a+rX --checksum=sha256:9a19f5f6e7d3008707bdb5c6821dd18d134d9f470c3d91daecda4992ca5484d7 https://raw.githubusercontent.com/Euro-Office/plugins/b5cf4939da855d130544e00715a965cb24453584/sdkjs-plugins/v1/plugins-ui.js /editors/sdkjs-plugins/v1/plugins-ui.js
+    ADD --chmod=a+rX --checksum=sha256:d0fabc8d79c8c4fa677f399df7e433dea1c7f77bf33e0653c530b55367e08abd https://raw.githubusercontent.com/Euro-Office/plugins/b5cf4939da855d130544e00715a965cb24453584/sdkjs-plugins/v1/plugins.css /editors/sdkjs-plugins/v1/plugins.css
+    ADD --chmod=a+rX --checksum=sha256:371f61f85f30bee27f09201a99e3d45588cf138d254cda57934a78c7155e68fa https://raw.githubusercontent.com/Euro-Office/plugins/b5cf4939da855d130544e00715a965cb24453584/sdkjs-plugins/v1/3rd-Party.txt /editors/sdkjs-plugins/v1/3rd-Party.txt
