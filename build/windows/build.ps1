@@ -242,7 +242,7 @@ try {
 	New-Item -ItemType Directory -Force -Path $CommonDir | Out-Null
 
 	docker create --name eo_common_tmp desktop-common:local true | Out-Null
-	$paths = '/index.html','/editors','/converter','/providers','/dictionaries','/fonts'
+	$paths = '/index.html','/editors','/converter','/providers','/dictionaries','/fonts','/LICENSE','/LICENSE-CC.txt','/3DPARTYLICENSE','/NOTICE','/MODIFICATIONS.txt'
 	foreach ($p in $paths) {
     		docker cp "eo_common_tmp:$p" $CommonDir
     		Assert-LastExit "docker cp $p"
