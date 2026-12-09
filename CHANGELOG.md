@@ -1,5 +1,16 @@
 # Changelog
 
+## v9.3.9-rc.2
+
+### Bug fixes
+
+* DesktopEditors: ci: upload release assets from artifact subdirectories by DmySyz in [DesktopEditors#461](https://github.com/Euro-Office/DesktopEditors/pull/461)
+* DesktopEditors: updates: require macOS 11 in the stable-9.3 update feed by DmySyz in [DesktopEditors#459](https://github.com/Euro-Office/DesktopEditors/pull/459)
+
+### Compare to v9.3.9-rc.1
+
+* DesktopEditors: <https://github.com/Euro-Office/DesktopEditors/compare/7d5ad489ef42...3108498fd749>
+
 ## v9.3.9-rc.1
 
 ### Features
