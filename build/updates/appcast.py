@@ -36,7 +36,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 SPARKLE_NS = "http://www.andymatuschak.org/xml-namespaces/sparkle"
-MACOS_MINIMUM = "13.0"  # CEF 156
+MACOS_MINIMUM = "11.0"  # deployment target of the app, CEF 109
 
 
 def load_private_key(text: str) -> Ed25519PrivateKey:
