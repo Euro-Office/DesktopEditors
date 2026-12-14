@@ -1052,7 +1052,7 @@ jobs:
   # ruleset can't list them. Skipped counts as failed here (none should skip).
   ci-result:
     runs-on: ubuntu-latest
-    needs: [plan, version, brand-assets, build-common, build-windows, build-linux, build-macos]
+    needs: [plan, version, brand-assets, build-common, build-windows, build-linux, build-macos, smoke-linux]
     if: always()
     permissions: {}
     steps:
