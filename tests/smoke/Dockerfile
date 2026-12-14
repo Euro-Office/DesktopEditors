@@ -11,16 +11,28 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
 FROM ubuntu:24.04
+# Mirrors sometimes serve a half-synced index (404 on a package): retry the
+# downloads, and below the whole update + install.
+RUN echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
+
 # Only what the tests need; everything the app needs has to come from the
 # package's own dependencies.
-RUN apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        xvfb xauth x11-apps imagemagick unzip ca-certificates \
+RUN for i in 1 2 3; do \
+        apt-get update \
+        && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            xvfb xauth x11-apps imagemagick unzip ca-certificates \
+        && break; \
+        [ "$i" = 3 ] && exit 1; sleep 15; \
+    done \
     && rm -rf /var/lib/apt/lists/*
 
 RUN --mount=type=bind,from=package,target=/package \
-    apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /package/*.deb \
+    for i in 1 2 3; do \
+        apt-get update \
+        && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /package/*.deb \
+        && break; \
+        [ "$i" = 3 ] && exit 1; sleep 15; \
+    done \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=deps /usr/local/bin/node /usr/local/bin/node
