@@ -1080,15 +1080,15 @@ jobs:
   # Screenshots and app logs of every test end up in smoke-results-*.
   # ─────────────────────────────────────────────────────────────
   smoke-linux:
-    name: smoke-linux (${{ matrix.arch }}, ${{ matrix.brand }})
+    name: smoke-linux (${{ matrix.arch }}, ${{ matrix.brand.name }})
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
-    needs: build-linux
+    needs: [plan, build-linux]
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         arch: [amd64, arm64]
-        brand: [euro-office, nextcloud-office]
+        brand: ${{ fromJSON(needs.plan.outputs.brands) }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -1097,7 +1097,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: linux-packages-${{ matrix.brand }}-${{ matrix.arch }}
+          name: linux-packages-${{ matrix.brand.name }}-${{ matrix.arch }}
           path: packages
 
       - name: Smoke tests
@@ -1110,7 +1110,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: smoke-results-${{ matrix.brand }}-${{ matrix.arch }}
+          name: smoke-results-${{ matrix.brand.name }}-${{ matrix.arch }}
           path: results
           if-no-files-found: ignore
 
