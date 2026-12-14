@@ -1113,6 +1113,7 @@ jobs:
           name: smoke-results-${{ matrix.brand.name }}-${{ matrix.arch }}
           path: results
           if-no-files-found: ignore
+          retention-days: 7
 
   # ─────────────────────────────────────────────────────────────
   # Points release/v* PRs (opened by Euro-Office/release) to the test

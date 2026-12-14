@@ -5,7 +5,7 @@
 # and runs the smoke tests against it. The package comes from the "package"
 # build context, a directory with exactly one .deb (see run.sh).
 
-FROM node:20-bookworm-slim AS deps
+FROM node:22-bookworm-slim AS deps
 WORKDIR /smoke
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
