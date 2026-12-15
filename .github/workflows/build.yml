@@ -388,15 +388,13 @@ jobs:
 
       # Only for building core-wasm. Every run saves under a new key, so the
       # cache follows core; compiler-cache-prune.yml deletes the older ones.
-      # Brand-scoped so the two brands don't evict each other's cache.
+      # Both brands share it: the first save of a run wins, the other only warns.
       - uses: actions/cache@v4
         if: steps.core-wasm.outputs.prebuilt != 'true'
         with:
           path: wasm-ccache
-          key: ${{ runner.os }}-wasm-${{ matrix.brand.name }}-${{ github.run_id }}
-          restore-keys: |
-            ${{ runner.os }}-wasm-${{ matrix.brand.name }}-
-            ${{ runner.os }}-wasm-
+          key: ${{ runner.os }}-wasm-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-wasm-
 
       - uses: reproducible-containers/buildkit-cache-dance@v3.4.0
         if: steps.core-wasm.outputs.prebuilt != 'true'
@@ -586,18 +584,18 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.SCCACHE_DIR }}
-          key: sccache-windows-${{ matrix.brand.name }}-${{ matrix.arch }}-${{ github.run_id }}
+          key: sccache-windows-${{ matrix.arch }}-${{ github.run_id }}
           restore-keys: |
-            sccache-windows-${{ matrix.brand.name }}-${{ matrix.arch }}-
+            sccache-windows-${{ matrix.arch }}-
             sccache-windows-
 
       - name: Restore ccache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-windows-${{ matrix.brand.name }}-${{ matrix.arch }}-${{ github.run_id }}
+          key: ccache-windows-${{ matrix.arch }}-${{ github.run_id }}
           restore-keys: |
-            ccache-windows-${{ matrix.brand.name }}-${{ matrix.arch }}-
+            ccache-windows-${{ matrix.arch }}-
             ccache-windows-
 
       - name: Install Ninja
@@ -678,13 +676,14 @@ jobs:
         shell: pwsh
         run: sccache --show-stats
 
-      # Even when the build fails or is cancelled, so the next run reuses it
+      # Even when the build fails or is cancelled, so the next run reuses it.
+      # Both brands of an arch share the key: the first save wins, the other only warns.
       - name: Save sccache
         if: always()
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.SCCACHE_DIR }}
-          key: sccache-windows-${{ matrix.brand.name }}-${{ matrix.arch }}-${{ github.run_id }}
+          key: sccache-windows-${{ matrix.arch }}-${{ github.run_id }}
 
       # Only when core was built: with a core package, ccache has nothing new
       - name: ccache statistics
@@ -697,7 +696,7 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-windows-${{ matrix.brand.name }}-${{ matrix.arch }}-${{ github.run_id }}
+          key: ccache-windows-${{ matrix.arch }}-${{ github.run_id }}
 
       # ---- collect outputs (stays in the workflow) ---- #
       - if: ${{ !matrix.brand.sign }}
@@ -794,10 +793,11 @@ jobs:
             ccache
             nuget-cache
           # A new key per run: an exact hit would save nothing, and the cache
-          # would stop following the sources
-          key: ${{ runner.os }}-desktop-${{ matrix.brand.name }}-${{ matrix.arch }}-${{ github.run_id }}
+          # would stop following the sources. Both brands of an arch share it: the
+          # first save wins, the other only warns.
+          key: ${{ runner.os }}-desktop-${{ matrix.arch }}-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-desktop-${{ matrix.brand.name }}-${{ matrix.arch }}-
+            ${{ runner.os }}-desktop-${{ matrix.arch }}-
             ${{ runner.os }}-desktop-
 
       - name: Inject caches into BuildKit
@@ -1004,10 +1004,8 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ${{ runner.os }}-macos-ccache-${{ matrix.brand.name }}-${{ github.run_id }}
-          restore-keys: |
-            ${{ runner.os }}-macos-ccache-${{ matrix.brand.name }}-
-            ${{ runner.os }}-macos-ccache-
+          key: ${{ runner.os }}-macos-ccache-${{ github.run_id }}
+          restore-keys: ${{ runner.os }}-macos-ccache-
 
       # ---- build + stage + package ---- #
       # Against the prebuilt core when the build cache has it, see
@@ -1022,13 +1020,14 @@ jobs:
             --third-party-dir "${EO_3RDPARTY}" --ccache \
             -- -DEO_CORE_OUTPUT_DIR="${STAGE}/converter" -DEO_CORE_TOOLS_DIR="${STAGE}/converter"
 
-      # Even when the build fails or is cancelled, so the next run reuses it
+      # Even when the build fails or is cancelled, so the next run reuses it.
+      # Both brands share the key: the first save wins, the other only warns.
       - name: Save ccache
         if: always() && runner.environment == 'github-hosted'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ${{ runner.os }}-macos-ccache-${{ matrix.brand.name }}-${{ github.run_id }}
+          key: ${{ runner.os }}-macos-ccache-${{ github.run_id }}
 
       - name: Stage the build
         run: |
