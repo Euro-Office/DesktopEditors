@@ -342,12 +342,6 @@ jobs:
           submodules: recursive
           token: ${{ secrets.EURO_OFFICE_MIRROR_TOKEN }}
 
-      - name: Put in the licence records of this build
-        continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: licence-records
-
       - name: Record build commits
         shell: bash
         run: |
@@ -383,6 +377,14 @@ jobs:
             echo "CORE_WASM_PACKAGE=./core-wasm-package" >> "$GITHUB_ENV"
             echo "prebuilt=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # After the core fetch: the records change core/MODIFICATIONS.txt, and
+      # core with local changes gets no prebuilt package
+      - name: Put in the licence records of this build
+        continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: licence-records
 
       # Only for building core-wasm. Every run saves under a new key, so the
       # cache follows core; compiler-cache-prune.yml deletes the older ones.
@@ -758,12 +760,6 @@ jobs:
           path: build/brands/nextcloud-office-brand
           token: ${{ secrets.EURO_OFFICE_MIRROR_TOKEN }}
 
-      - name: Put in the licence records of this build
-        continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: licence-records
-
       - uses: actions/download-artifact@v4
         with:
           name: common-files-${{ matrix.brand.name }}
@@ -835,6 +831,14 @@ jobs:
       # to build core in Docker
       - name: Fetch prebuilt core
         run: ./build/linux/fetch-core.sh
+
+      # After the core fetch: the records change core/MODIFICATIONS.txt, and
+      # core with local changes gets no prebuilt package
+      - name: Put in the licence records of this build
+        continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: licence-records
 
       - name: Build packages
         uses: docker/bake-action@4a9a8d494466d37134e2bfca2d3a8de8fb2681ad # v5.13.0
