@@ -476,7 +476,9 @@ jobs:
         with:
           name: common-files-${{ matrix.brand.name }}
           path: ./build/common.tar
-          compression-level: 0
+          # Halves it (990 to 507 MB) for the Mac mini, which downloads
+          # artifacts at about 4 MB/s
+          compression-level: 1
           retention-days: 1             # only consumed by the platform jobs of this run
 
   # ─────────────────────────────────────────────────────────────
