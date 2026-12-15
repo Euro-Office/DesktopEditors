@@ -903,10 +903,11 @@ jobs:
   # ─────────────────────────────────────────────────────────────
   build-macos:
     name: build-macos (${{ matrix.brand.name }})
-    # Tags (and dispatches that ask for it) on the Mac mini release runners,
-    # everything else on the hosted macos-15: those runners aren't ephemeral,
-    # so no pull request may run there. V8 needs Xcode 16's SDK or newer
-    runs-on: ${{ (startsWith(github.ref, 'refs/tags/') || inputs.macos_self_hosted) && fromJSON('["self-hosted", "macos", "arm64", "release"]') || 'macos-15' }}
+    # On the Mac mini release runners: tags, dispatches that ask for it, and
+    # PRs from this repository's own branches labelled macos-self-hosted.
+    # Everything else, fork PRs above all, on the hosted macos-15: the Mac's
+    # runners aren't ephemeral. V8 needs Xcode 16's SDK or newer
+    runs-on: ${{ (startsWith(github.ref, 'refs/tags/') || inputs.macos_self_hosted || github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'macos-self-hosted')) && fromJSON('["self-hosted", "macos", "arm64", "release"]') || 'macos-15' }}
     needs: [plan, version, build-common, wait-for-core]
     strategy:
       fail-fast: false
@@ -918,8 +919,7 @@ jobs:
       EO_3RDPARTY: ${{ github.workspace }}/../eo-3rdparty
       STAGE: ${{ github.workspace }}/macos-stage
       SDK_BUILD_DIR: ${{ github.workspace }}/build-mac-sdk
-      # Self-hosted: the runners' shared, persistent ccache
-      CCACHE_DIR: ${{ (startsWith(github.ref, 'refs/tags/') || inputs.macos_self_hosted) && '/Users/Shared/ccache' || '/Users/runner/.ccache' }}
+      CCACHE_DIR: /Users/runner/.ccache
       DMG_PATH: build/macos/out/${{ matrix.brand.package_name }}-${{ needs.version.outputs.product_version }}-${{ needs.version.outputs.build_number }}-macos-arm64.dmg
       # In-app updates. Releases: the brand's key and the feed of its latest
       # release. Other builds: the test key and the updater-test pre-release
@@ -959,10 +959,13 @@ jobs:
         with:
           python-version: '3.12'
 
-      # The self-hosted Mac has them from its setup (Euro-Office/infrastructure)
-      - name: Use Homebrew's Python 3.12
+      # The self-hosted Mac has its tools from its setup (Euro-Office/infrastructure)
+      # and a persistent ccache shared by its runners
+      - name: Use the Mac mini's toolchain and ccache
         if: runner.environment == 'self-hosted'
-        run: echo "$(brew --prefix python@3.12)/libexec/bin" >> "$GITHUB_PATH"
+        run: |
+          echo "$(brew --prefix python@3.12)/libexec/bin" >> "$GITHUB_PATH"
+          echo "CCACHE_DIR=/Users/Shared/ccache" >> "$GITHUB_ENV"
 
       # V8 is built with Homebrew's LLVM and lld against Xcode's SDK
       - name: Install Homebrew build prerequisites
