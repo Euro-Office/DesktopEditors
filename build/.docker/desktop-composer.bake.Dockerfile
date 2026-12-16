@@ -11,8 +11,15 @@ FROM ubuntu:24.04 AS notices
     ARG PRODUCT_VERSION
     ARG BUILD_NUMBER
     ARG BUILD_COMMITS
-    RUN apt-get update && \
-        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends make m4 && \
+    # apt doesn't retry a 404 or a size mismatch, which a mirror server that
+    # lags behind the index gives for a while: try again on a fresh index
+    RUN for attempt in 1 2 3 4 5; do \
+            apt-get update && \
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends make m4 && \
+            break; \
+            [ "$attempt" -lt 5 ] || exit 1; \
+            sleep 60; \
+        done && \
         rm -rf /var/lib/apt/lists/*
     COPY MODIFICATIONS.txt /src/
     COPY core/MODIFICATIONS.txt /src/core/
