@@ -906,12 +906,13 @@ jobs:
   build-macos:
     name: build-macos (${{ matrix.brand.name }})
     # On the Mac mini release runners: tags, dispatches that ask for it, and
-    # PRs from this repository's own branches labelled macos-self-hosted.
-    # Everything else, fork PRs above all, on the hosted macos-15: the Mac's
-    # runners aren't ephemeral. The repository variable MACOS_RUNNER=hosted
+    # PRs labelled macos-self-hosted from this repository's own branches (so
+    # by people with write access), not from bots such as Renovate, whose
+    # dependency bumps nobody has reviewed yet. Everything else, fork PRs
+    # above all, on the hosted macos-15: the Mac's runners aren't ephemeral. The repository variable MACOS_RUNNER=hosted
     # sends all of them to macos-15, e.g. to re-run a tag while the Mac is
     # down. V8 needs Xcode 16's SDK or newer
-    runs-on: ${{ vars.MACOS_RUNNER != 'hosted' && (startsWith(github.ref, 'refs/tags/') || inputs.macos_self_hosted || github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'macos-self-hosted')) && fromJSON('["self-hosted", "macos", "arm64", "release"]') || 'macos-15' }}
+    runs-on: ${{ vars.MACOS_RUNNER != 'hosted' && (startsWith(github.ref, 'refs/tags/') || inputs.macos_self_hosted || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type != 'Bot' && contains(github.event.pull_request.labels.*.name, 'macos-self-hosted')) && fromJSON('["self-hosted", "macos", "arm64", "release"]') || 'macos-15' }}
     needs: [plan, version, build-common, wait-for-core]
     strategy:
       fail-fast: false
