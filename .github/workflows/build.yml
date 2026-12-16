@@ -823,8 +823,7 @@ jobs:
             tab_icon_dark_svg: build/brands/nextcloud-office-brand/svg/logo-dark.svg
     env:
       REPO: ${{ github.workspace }}
-      # Next to the checkout, which the self-hosted runners empty after each job
-      EO_3RDPARTY: ${{ github.workspace }}/../eo-3rdparty
+      EO_3RDPARTY: /Users/runner/eo-3rdparty
       STAGE: ${{ github.workspace }}/macos-stage
       SDK_BUILD_DIR: ${{ github.workspace }}/build-mac-sdk
       CCACHE_DIR: /Users/runner/.ccache
@@ -869,6 +868,7 @@ jobs:
       # Brand-independent (3rd-party deps carry no branding), so the cache key
       # deliberately does NOT include the brand.
       - name: Restore 3rd-party dependency cache
+        if: runner.environment == 'github-hosted'
         uses: actions/cache@v4
         id: thirdparty-cache
         with:
