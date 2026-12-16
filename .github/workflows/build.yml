@@ -908,8 +908,10 @@ jobs:
     # On the Mac mini release runners: tags, dispatches that ask for it, and
     # PRs from this repository's own branches labelled macos-self-hosted.
     # Everything else, fork PRs above all, on the hosted macos-15: the Mac's
-    # runners aren't ephemeral. V8 needs Xcode 16's SDK or newer
-    runs-on: ${{ (startsWith(github.ref, 'refs/tags/') || inputs.macos_self_hosted || github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'macos-self-hosted')) && fromJSON('["self-hosted", "macos", "arm64", "release"]') || 'macos-15' }}
+    # runners aren't ephemeral. The repository variable MACOS_RUNNER=hosted
+    # sends all of them to macos-15, e.g. to re-run a tag while the Mac is
+    # down. V8 needs Xcode 16's SDK or newer
+    runs-on: ${{ vars.MACOS_RUNNER != 'hosted' && (startsWith(github.ref, 'refs/tags/') || inputs.macos_self_hosted || github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'macos-self-hosted')) && fromJSON('["self-hosted", "macos", "arm64", "release"]') || 'macos-15' }}
     needs: [plan, version, build-common, wait-for-core]
     strategy:
       fail-fast: false
@@ -917,8 +919,7 @@ jobs:
         brand: ${{ fromJSON(needs.plan.outputs.brands) }}
     env:
       REPO: ${{ github.workspace }}
-      # Next to the checkout, which the self-hosted runners empty after each job
-      EO_3RDPARTY: ${{ github.workspace }}/../eo-3rdparty
+      EO_3RDPARTY: /Users/runner/eo-3rdparty
       STAGE: ${{ github.workspace }}/macos-stage
       SDK_BUILD_DIR: ${{ github.workspace }}/build-mac-sdk
       CCACHE_DIR: /Users/runner/.ccache
@@ -961,13 +962,17 @@ jobs:
         with:
           python-version: '3.12'
 
-      # The self-hosted Mac has its tools from its setup (Euro-Office/infrastructure)
-      # and a persistent ccache shared by its runners
-      - name: Use the Mac mini's toolchain and ccache
+      # The self-hosted Mac has its tools from its setup (Euro-Office/infrastructure),
+      # a persistent ccache shared by its runners and the 3rd-party deps in
+      # each runner's home, which outlive the checkout
+      - name: Use the Mac mini's toolchain and caches
         if: runner.environment == 'self-hosted'
         run: |
           echo "$(brew --prefix python@3.12)/libexec/bin" >> "$GITHUB_PATH"
-          echo "CCACHE_DIR=/Users/Shared/ccache" >> "$GITHUB_ENV"
+          {
+            echo "CCACHE_DIR=/Users/Shared/ccache"
+            echo "EO_3RDPARTY=$HOME/eo-3rdparty"
+          } >> "$GITHUB_ENV"
 
       # V8 is built with Homebrew's LLVM and lld against Xcode's SDK
       - name: Install Homebrew build prerequisites
@@ -980,6 +985,7 @@ jobs:
       # Brand-independent (3rd-party deps carry no branding), so the cache key
       # deliberately does NOT include the brand.
       - name: Restore 3rd-party dependency cache
+        if: runner.environment == 'github-hosted'
         uses: actions/cache@v4
         id: thirdparty-cache
         with:
