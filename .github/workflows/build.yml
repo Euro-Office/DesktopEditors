@@ -775,9 +775,14 @@ jobs:
   # ─────────────────────────────────────────────────────────────
   build-macos:
     name: build-macos (${{ matrix.brand.name }})
-    # NOTE: confirm this is still GitHub's current Apple Silicon runner
-    # label before relying on it - these change over time.
-    runs-on: macos-15
+    # On the Mac mini release runners: tags, dispatches that ask for it, and
+    # PRs labelled macos-self-hosted from this repository's own branches (so
+    # by people with write access), not from bots such as Renovate, whose
+    # dependency bumps nobody has reviewed yet. Everything else, fork PRs
+    # above all, on the hosted macos-15: the Mac's runners aren't ephemeral.
+    # The repository variable MACOS_RUNNER=hosted sends all of them to
+    # macos-15, e.g. to re-run a tag while the Mac is down
+    runs-on: ${{ vars.MACOS_RUNNER != 'hosted' && (startsWith(github.ref, 'refs/tags/') || inputs.macos_self_hosted || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type != 'Bot' && contains(github.event.pull_request.labels.*.name, 'macos-self-hosted')) && fromJSON('["self-hosted", "macos", "arm64", "release"]') || 'macos-15' }}
     needs: [version, build-common]
     strategy:
       fail-fast: false
@@ -859,7 +864,24 @@ jobs:
           mkdir -p build/deploy/common
           tar -xf common.tar -C build/deploy/common
 
+      # The self-hosted Mac has its tools from its setup (Euro-Office/infrastructure),
+      # a persistent ccache shared by its runners and the 3rd-party deps in
+      # each runner's home, which outlive the checkout. 9.3 builds other
+      # 3rd-party versions than main, so it keeps its own folder: a shared
+      # one would rebuild them (V8 too) each time the branch changes
+      - name: Use the Mac mini's toolchain and caches
+        if: runner.environment == 'self-hosted'
+        run: |
+          echo "$(brew --prefix python@3.12)/libexec/bin" >> "$GITHUB_PATH"
+          {
+            echo "CCACHE_DIR=/Users/Shared/ccache"
+            echo "EO_3RDPARTY=$HOME/eo-3rdparty-9.3"
+            # CMake would take the Mac's newest Python, too new for depot_tools
+            echo "CORE_PYTHON_ARG=-DPYTHON_BIN=$(brew --prefix python@3.12)/libexec/bin/python3"
+          } >> "$GITHUB_ENV"
+
       - name: Install Homebrew build prerequisites
+        if: runner.environment == 'github-hosted'
         run: brew install ninja autoconf automake libtool pkg-config ccache
 
       - name: Set up vcpkg
@@ -878,6 +900,7 @@ jobs:
             ${{ runner.os }}-eo-3rdparty-
 
       - name: Restore ccache
+        if: runner.environment == 'github-hosted'
         uses: actions/cache@v4
         with:
           path: ${{ env.CCACHE_DIR }}
@@ -897,7 +920,8 @@ jobs:
             -DVCPKG_MANIFEST_MODE=ON \
             -DVCPKG_MANIFEST_DIR="${REPO}/core" \
             -DEO_CORE_3RD_PARTY_DIR="${EO_3RDPARTY}" \
-            -DEO_CORE_OUTPUT_DIR="${STAGE}/converter"
+            -DEO_CORE_OUTPUT_DIR="${STAGE}/converter" \
+            ${CORE_PYTHON_ARG:+"$CORE_PYTHON_ARG"}
           cmake --build "${SDK_BUILD_DIR}"
 
       - name: Stage the build
