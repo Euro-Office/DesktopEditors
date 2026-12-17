@@ -53,7 +53,7 @@ env:
 
 jobs:
   version:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || github.event.pull_request.head.repo.fork && 'ubuntu-26.04' || fromJSON(vars.RUNNER_LOW || '"ubuntu-latest"') }}
     outputs:
       product_version:      ${{ steps.meta.outputs.product_version }}
       build_number:         ${{ steps.meta.outputs.build_number }}
@@ -101,7 +101,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────
   brand-assets:
     name: brand-assets (${{ matrix.brand.name }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || github.event.pull_request.head.repo.fork && 'ubuntu-26.04' || fromJSON(vars.RUNNER_LOW || '"ubuntu-latest"') }}
     needs: version
     permissions:
       contents: read
@@ -195,7 +195,7 @@ jobs:
 
   build-common:
     name: build-common (${{ matrix.brand.name }})
-    runs-on: 'ubuntu-latest'
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || github.event.pull_request.head.repo.fork && 'ubuntu-26.04' || fromJSON(vars.RUNNER_LARGE || '"ubuntu-26.04"') }}
     needs: [version, brand-assets]
     permissions:
       contents: write
@@ -586,7 +586,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────
   build-linux:
     name: build-linux (${{ matrix.arch }}, ${{ matrix.brand.name }})
-    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || github.event.repository.private && 'self-hosted' || github.event.pull_request.head.repo.fork && 'ubuntu-26.04' || fromJSON(vars.RUNNER_LARGE || '"ubuntu-26.04"') }}
     needs: [version, build-common, brand-assets]
     permissions:
       contents: write
@@ -956,7 +956,7 @@ jobs:
   # The one required check, so the ruleset doesn't have to list every matrix
   # job. Skipped counts as failed here (none should skip).
   ci-result:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || github.event.pull_request.head.repo.fork && 'ubuntu-26.04' || fromJSON(vars.RUNNER_LOW || '"ubuntu-latest"') }}
     needs: [version, brand-assets, build-common, crosscompile-3rdparty-arm64, build-windows, build-linux, build-macos]
     if: always()
     permissions: {}
@@ -972,7 +972,7 @@ jobs:
   # build's artifacts. Edits its previous comment on re-runs.
   # ─────────────────────────────────────────────────────────────
   pr-comment:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || github.event.pull_request.head.repo.fork && 'ubuntu-26.04' || fromJSON(vars.RUNNER_LOW || '"ubuntu-latest"') }}
     needs: [build-linux, build-windows, build-macos]
     if: ${{ !cancelled() && github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/') }}
     permissions:
@@ -1019,7 +1019,7 @@ jobs:
   # anything else (v9.3.4-beta.1, v9.3.4-rc.1, ...) is a prerelease.
   # ─────────────────────────────────────────────────────────────
   release-info:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || github.event.pull_request.head.repo.fork && 'ubuntu-26.04' || fromJSON(vars.RUNNER_LOW || '"ubuntu-latest"') }}
     if: startsWith(github.ref, 'refs/tags/')
     outputs:
       stable: ${{ steps.check.outputs.stable }}
@@ -1036,7 +1036,7 @@ jobs:
   # PUBLISH - euro-office to GitHub Release (this repository)
   # ─────────────────────────────────────────────────────────────
   publish-release:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || github.event.pull_request.head.repo.fork && 'ubuntu-26.04' || fromJSON(vars.RUNNER_LOW || '"ubuntu-latest"') }}
     needs: [release-info, build-linux, build-windows, build-macos]
     if: startsWith(github.ref, 'refs/tags/')
     permissions:
@@ -1086,7 +1086,7 @@ jobs:
   # Only euro-office has updater_test, so no per-brand check here.
   # ─────────────────────────────────────────────────────────────
   updater-test-release:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || github.event.pull_request.head.repo.fork && 'ubuntu-26.04' || fromJSON(vars.RUNNER_LOW || '"ubuntu-latest"') }}
     needs: [build-windows, build-macos]
     if: github.event_name == 'workflow_dispatch' && inputs.publish_updater_test
     permissions:
@@ -1149,7 +1149,7 @@ jobs:
   # the DocumentServer release and its image on ghcr.io/nextcloud-releases.
   # ─────────────────────────────────────────────────────────────
   publish-nextcloud-release:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || github.event.pull_request.head.repo.fork && 'ubuntu-26.04' || fromJSON(vars.RUNNER_LOW || '"ubuntu-latest"') }}
     needs: [release-info, build-linux, build-windows, build-macos]
     if: startsWith(github.ref, 'refs/tags/')
     permissions:
@@ -1203,7 +1203,7 @@ jobs:
   # beta/dev builds stay downloadable.
   # ─────────────────────────────────────────────────────────────
   publish-files:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.private && 'self-hosted' || github.event.pull_request.head.repo.fork && 'ubuntu-26.04' || fromJSON(vars.RUNNER_LOW || '"ubuntu-latest"') }}
     needs: [version, build-linux, build-windows, build-macos]
     if: startsWith(github.ref, 'refs/tags/')
     permissions:
