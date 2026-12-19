@@ -1,5 +1,33 @@
 # Changelog
 
+## v9.3.10
+
+### Bug fixes
+
+* DesktopEditors: ci: let ci-result pass only when every job it needs succeeded by DmySyz in [DesktopEditors#493](https://github.com/Euro-Office/DesktopEditors/pull/493)
+* core: doctrenderer: check script paths against the job folder on a server by chrip in [core#621](https://github.com/Euro-Office/core/pull/621)
+* core: xmlsec: keep generated certificate serials readable and leave the serial alone in GetNumber by backportbot[bot] in [core#623](https://github.com/Euro-Office/core/pull/623)
+* core: svg: draw pictures made only of `<use>` elements at a valid size by chrip in [core#627](https://github.com/Euro-Office/core/pull/627)
+* core: font subsetting for PDF output and Document Builder checks for 9.3.10 by chrip in [core#628](https://github.com/Euro-Office/core/pull/628)
+* sdkjs: cell: load a spreadsheet's custom functions only after its macros were allowed by chrip in [sdkjs#402](https://github.com/Euro-Office/sdkjs/pull/402)
+* web-apps: l10n: sync translations from main to stable-9.3 by juliusknorr in [web-apps#561](https://github.com/Euro-Office/web-apps/pull/561)
+
+### Other changes
+
+* DesktopEditors: ci: take Linux runners from the runner tier variables (stable-9.3) by juliusknorr in [DesktopEditors#500](https://github.com/Euro-Office/DesktopEditors/pull/500)
+* DesktopEditors: build(docker): retry the apt steps when a mirror server lags behind by DmySyz in [DesktopEditors#501](https://github.com/Euro-Office/DesktopEditors/pull/501)
+* desktop-apps: build(docker): retry the apt steps when a mirror server lags behind by backportbot[bot] in [desktop-apps#176](https://github.com/Euro-Office/desktop-apps/pull/176)
+* core: build(docker): retry the apt steps when a mirror server lags behind by DmySyz in [core#624](https://github.com/Euro-Office/core/pull/624)
+* sdkjs: build(docker): retry the apt steps when a mirror server lags behind by backportbot[bot] in [sdkjs#403](https://github.com/Euro-Office/sdkjs/pull/403)
+
+### Compare to v9.3.9
+
+* DesktopEditors: <https://github.com/Euro-Office/DesktopEditors/compare/57b8eaaa982b...e5f7f3934064>
+* desktop-apps: <https://github.com/Euro-Office/desktop-apps/compare/bc35f0a5aa40...52ff066fa0cc>
+* core: <https://github.com/Euro-Office/core/compare/9bb7005e7832...890992c74a24>
+* sdkjs: <https://github.com/Euro-Office/sdkjs/compare/6b7a31de1630...b1c27ea57005>
+* web-apps: <https://github.com/Euro-Office/web-apps/compare/322de7741310...b5346953a641>
+
 ## v9.3.9
 
 ### Features
