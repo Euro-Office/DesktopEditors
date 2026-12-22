@@ -16,6 +16,10 @@ on:
         description: Publish the Euro-Office Windows/macOS packages to the updater-test pre-release, where builds of no tag look for updates
         type: boolean
         default: false
+      macos_self_hosted:
+        description: Build macOS on the self-hosted Mac mini, as tags do
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -350,7 +354,9 @@ jobs:
         with:
           name: common-files-${{ matrix.brand.name }}
           path: ./build/common.tar
-          compression-level: 0
+          # Halves it (990 to 507 MB) for the Mac mini, which downloads
+          # artifacts at about 4 MB/s
+          compression-level: 1
           retention-days: 1             # only consumed by the platform jobs of this run
 
   # ─────────────────────────────────────────────────────────────
@@ -769,9 +775,15 @@ jobs:
   # ─────────────────────────────────────────────────────────────
   build-macos:
     name: build-macos (${{ matrix.brand.name }})
-    # NOTE: confirm this is still GitHub's current Apple Silicon runner
-    # label before relying on it - these change over time.
-    runs-on: macos-15
+    # On the Mac mini release runners: tags, dispatches that ask for it, and
+    # release PRs (they fill the ccache on its disk for their tag) or PRs
+    # labelled macos-self-hosted from this repository's own branches (so
+    # by people with write access), not from bots such as Renovate, whose
+    # dependency bumps nobody has reviewed yet. Everything else, fork PRs
+    # above all, on the hosted macos-15: the Mac's runners aren't ephemeral.
+    # The repository variable MACOS_RUNNER=hosted sends all of them to
+    # macos-15, e.g. to re-run a tag while the Mac is down
+    runs-on: ${{ vars.MACOS_RUNNER != 'hosted' && (startsWith(github.ref, 'refs/tags/') || inputs.macos_self_hosted || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type != 'Bot' && (startsWith(github.head_ref, 'release/v') || contains(github.event.pull_request.labels.*.name, 'macos-self-hosted'))) && fromJSON('["self-hosted", "macos", "arm64", "release"]') || 'macos-15' }}
     needs: [version, build-common]
     strategy:
       fail-fast: false
@@ -821,6 +833,8 @@ jobs:
       STAGE: ${{ github.workspace }}/macos-stage
       SDK_BUILD_DIR: ${{ github.workspace }}/build-mac-sdk
       CCACHE_DIR: /Users/runner/.ccache
+      # As core's build.sh, for the targets with precompiled headers
+      CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
       DMG_PATH: build/macos/out/${{ matrix.brand.package_name }}-${{ needs.version.outputs.product_version }}-${{ needs.version.outputs.build_number }}-macos-arm64.dmg
       # In-app updates. Releases: the brand's key and the feed of its latest
       # release. Other builds: the test key and the updater-test pre-release
@@ -853,7 +867,24 @@ jobs:
           mkdir -p build/deploy/common
           tar -xf common.tar -C build/deploy/common
 
+      # The self-hosted Mac has its tools from its setup (Euro-Office/infrastructure),
+      # a persistent ccache shared by its runners and the 3rd-party deps in
+      # each runner's home, which outlive the checkout. 9.3 builds other
+      # 3rd-party versions than main, so it keeps its own folder: a shared
+      # one would rebuild them (V8 too) each time the branch changes
+      - name: Use the Mac mini's toolchain and caches
+        if: runner.environment == 'self-hosted'
+        run: |
+          echo "$(brew --prefix python@3.12)/libexec/bin" >> "$GITHUB_PATH"
+          {
+            echo "CCACHE_DIR=/Users/Shared/ccache"
+            echo "EO_3RDPARTY=$HOME/eo-3rdparty-9.3"
+            # CMake would take the Mac's newest Python, too new for depot_tools
+            echo "CORE_PYTHON_ARG=-DPYTHON_BIN=$(brew --prefix python@3.12)/libexec/bin/python3"
+          } >> "$GITHUB_ENV"
+
       - name: Install Homebrew build prerequisites
+        if: runner.environment == 'github-hosted'
         run: brew install ninja autoconf automake libtool pkg-config ccache
 
       - name: Set up vcpkg
@@ -862,6 +893,7 @@ jobs:
       # Brand-independent (3rd-party deps carry no branding), so the cache key
       # deliberately does NOT include the brand.
       - name: Restore 3rd-party dependency cache
+        if: runner.environment == 'github-hosted'
         uses: actions/cache@v4
         id: thirdparty-cache
         with:
@@ -871,6 +903,7 @@ jobs:
             ${{ runner.os }}-eo-3rdparty-
 
       - name: Restore ccache
+        if: runner.environment == 'github-hosted'
         uses: actions/cache@v4
         with:
           path: ${{ env.CCACHE_DIR }}
@@ -885,13 +918,17 @@ jobs:
           cmake -S "${REPO}/desktop-sdk/ChromiumBasedEditors/lib" -B "${SDK_BUILD_DIR}" \
             -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_DESKTOP=1 \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            "-DCMAKE_C_FLAGS=-Xclang -fno-pch-timestamp" "-DCMAKE_CXX_FLAGS=-Xclang -fno-pch-timestamp" \
             -DCMAKE_TOOLCHAIN_FILE="${VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake" \
             -DVCPKG_TARGET_TRIPLET=arm64-osx \
             -DVCPKG_MANIFEST_MODE=ON \
             -DVCPKG_MANIFEST_DIR="${REPO}/core" \
             -DEO_CORE_3RD_PARTY_DIR="${EO_3RDPARTY}" \
-            -DEO_CORE_OUTPUT_DIR="${STAGE}/converter"
+            -DEO_CORE_OUTPUT_DIR="${STAGE}/converter" \
+            ${CORE_PYTHON_ARG:+"$CORE_PYTHON_ARG"}
+          ccache --zero-stats
           cmake --build "${SDK_BUILD_DIR}"
+          ccache --show-stats
 
       - name: Stage the build
         run: |
