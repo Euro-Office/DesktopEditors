@@ -776,13 +776,14 @@ jobs:
   build-macos:
     name: build-macos (${{ matrix.brand.name }})
     # On the Mac mini release runners: tags, dispatches that ask for it, and
-    # PRs labelled macos-self-hosted from this repository's own branches (so
+    # release PRs (they fill the ccache on its disk for their tag) or PRs
+    # labelled macos-self-hosted from this repository's own branches (so
     # by people with write access), not from bots such as Renovate, whose
     # dependency bumps nobody has reviewed yet. Everything else, fork PRs
     # above all, on the hosted macos-15: the Mac's runners aren't ephemeral.
     # The repository variable MACOS_RUNNER=hosted sends all of them to
     # macos-15, e.g. to re-run a tag while the Mac is down
-    runs-on: ${{ vars.MACOS_RUNNER != 'hosted' && (startsWith(github.ref, 'refs/tags/') || inputs.macos_self_hosted || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type != 'Bot' && contains(github.event.pull_request.labels.*.name, 'macos-self-hosted')) && fromJSON('["self-hosted", "macos", "arm64", "release"]') || 'macos-15' }}
+    runs-on: ${{ vars.MACOS_RUNNER != 'hosted' && (startsWith(github.ref, 'refs/tags/') || inputs.macos_self_hosted || github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type != 'Bot' && (startsWith(github.head_ref, 'release/v') || contains(github.event.pull_request.labels.*.name, 'macos-self-hosted'))) && fromJSON('["self-hosted", "macos", "arm64", "release"]') || 'macos-15' }}
     needs: [version, build-common]
     strategy:
       fail-fast: false
@@ -832,6 +833,8 @@ jobs:
       STAGE: ${{ github.workspace }}/macos-stage
       SDK_BUILD_DIR: ${{ github.workspace }}/build-mac-sdk
       CCACHE_DIR: /Users/runner/.ccache
+      # As core's build.sh, for the targets with precompiled headers
+      CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
       DMG_PATH: build/macos/out/${{ matrix.brand.package_name }}-${{ needs.version.outputs.product_version }}-${{ needs.version.outputs.build_number }}-macos-arm64.dmg
       # In-app updates. Releases: the brand's key and the feed of its latest
       # release. Other builds: the test key and the updater-test pre-release
@@ -915,6 +918,7 @@ jobs:
           cmake -S "${REPO}/desktop-sdk/ChromiumBasedEditors/lib" -B "${SDK_BUILD_DIR}" \
             -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_DESKTOP=1 \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            "-DCMAKE_C_FLAGS=-Xclang -fno-pch-timestamp" "-DCMAKE_CXX_FLAGS=-Xclang -fno-pch-timestamp" \
             -DCMAKE_TOOLCHAIN_FILE="${VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake" \
             -DVCPKG_TARGET_TRIPLET=arm64-osx \
             -DVCPKG_MANIFEST_MODE=ON \
@@ -922,7 +926,9 @@ jobs:
             -DEO_CORE_3RD_PARTY_DIR="${EO_3RDPARTY}" \
             -DEO_CORE_OUTPUT_DIR="${STAGE}/converter" \
             ${CORE_PYTHON_ARG:+"$CORE_PYTHON_ARG"}
+          ccache --zero-stats
           cmake --build "${SDK_BUILD_DIR}"
+          ccache --show-stats
 
       - name: Stage the build
         run: |
