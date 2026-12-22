@@ -60,6 +60,9 @@ jobs:
       ref_name:             ${{ steps.meta.outputs.ref_name }}
       sha_short:            ${{ steps.meta.outputs.sha_short }}
       update_version:       ${{ steps.meta.outputs.update_version }}
+      cache_ref:            ${{ steps.meta.outputs.cache_ref }}
+      cache_fallback:       ${{ steps.meta.outputs.cache_fallback }}
+      compile_build_number: ${{ steps.meta.outputs.compile_build_number }}
     steps:
       # Shallow, no submodules — this job only needs the VERSION file.
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -69,6 +72,8 @@ jobs:
 
       - name: Compute version
         id: meta
+        env:
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           echo "ref_name=$(echo "$GITHUB_REF_NAME" | tr '/' '-')" >> "$GITHUB_OUTPUT"
           echo "sha_short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
@@ -80,6 +85,27 @@ jobs:
             versions=$(build/version.sh --dev "$GITHUB_RUN_NUMBER")
           fi
           echo "$versions" | tee -a "$GITHUB_OUTPUT"
+
+          # Registry build cache: every ref reuses its own previous run, then
+          # main's. A release PR (release/<tag>) builds what its tag builds
+          # again after the merge, so it names its cache after the branch and
+          # the tag reads that instead of main's, whose core is another one.
+          # The Linux app has the build number compiled in: the release PR
+          # compiles with the tag's, or the tag could not reuse it.
+          cache_ref=$(echo "$GITHUB_REF_NAME" | tr '/' '-')
+          cache_fallback=main
+          compile_build_number=$(sed -n 's/^build_number=//p' <<<"$versions")
+          if [[ "$HEAD_REF" =~ ^release/v[0-9]+\.[0-9]+\.[0-9]+(-|$) ]]; then
+            cache_ref=${HEAD_REF//\//-}
+            compile_build_number=$(build/version.sh --tag "${HEAD_REF#release/}" | sed -n 's/^build_number=//p')
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            cache_fallback="release-$cache_ref"
+          fi
+          {
+            echo "cache_ref=$cache_ref"
+            echo "cache_fallback=$cache_fallback"
+            echo "compile_build_number=$compile_build_number"
+          } | tee -a "$GITHUB_OUTPUT"
 
   # ─────────────────────────────────────────────────────────────
   # BUILD (common / Linux / Docker / WASM)
@@ -158,8 +184,8 @@ jobs:
           set: |
             *.context=..
             brand-icons.tags=
-            brand-icons.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}brand-icons-buildcache
-            brand-icons.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}brand-icons-buildcache,mode=max
+            brand-icons.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}brand-icons-buildcache
+            brand-icons.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}brand-icons-buildcache,mode=max
             brand-icons.output=type=local,dest=./brand-assets
 
       - name: Pack the overlay tree
@@ -310,25 +336,25 @@ jobs:
           push: false
           set: |
             *.context=..
-            core-wasm.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}core-wasm-buildcache
-            core-wasm.cache-from+=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:main-${{ matrix.brand.cache_prefix }}core-wasm-buildcache
-            core-wasm.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}core-wasm-buildcache,mode=max
+            core-wasm.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}core-wasm-buildcache
+            core-wasm.cache-from+=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_fallback }}-${{ matrix.brand.cache_prefix }}core-wasm-buildcache
+            core-wasm.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}core-wasm-buildcache,mode=max
             core-wasm.tags=
-            sdkjs-desktop.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}sdkjs-desktop-buildcache
-            sdkjs-desktop.cache-from+=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:main-${{ matrix.brand.cache_prefix }}sdkjs-desktop-buildcache
-            sdkjs-desktop.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}sdkjs-desktop-buildcache,mode=max
+            sdkjs-desktop.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}sdkjs-desktop-buildcache
+            sdkjs-desktop.cache-from+=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_fallback }}-${{ matrix.brand.cache_prefix }}sdkjs-desktop-buildcache
+            sdkjs-desktop.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}sdkjs-desktop-buildcache,mode=max
             sdkjs-desktop.tags=
-            desktop-js.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}desktop-js-buildcache
-            desktop-js.cache-from+=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:main-${{ matrix.brand.cache_prefix }}desktop-js-buildcache
-            desktop-js.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}desktop-js-buildcache,mode=max
+            desktop-js.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}desktop-js-buildcache
+            desktop-js.cache-from+=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_fallback }}-${{ matrix.brand.cache_prefix }}desktop-js-buildcache
+            desktop-js.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}desktop-js-buildcache,mode=max
             desktop-js.tags=
-            web-apps.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}web-apps-buildcache
-            web-apps.cache-from+=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:main-${{ matrix.brand.cache_prefix }}web-apps-buildcache
-            web-apps.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}web-apps-buildcache,mode=max
+            web-apps.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}web-apps-buildcache
+            web-apps.cache-from+=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_fallback }}-${{ matrix.brand.cache_prefix }}web-apps-buildcache
+            web-apps.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}web-apps-buildcache,mode=max
             web-apps.tags=
-            desktop-common.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}desktop-common-buildcache
-            desktop-common.cache-from+=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:main-${{ matrix.brand.cache_prefix }}desktop-common-buildcache
-            desktop-common.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}desktop-common-buildcache,mode=max
+            desktop-common.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}desktop-common-buildcache
+            desktop-common.cache-from+=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_fallback }}-${{ matrix.brand.cache_prefix }}desktop-common-buildcache
+            desktop-common.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}desktop-common-buildcache,mode=max
             desktop-common.tags=${{ format('{0}/{1}:{2}', env.REGISTRY, matrix.brand.image_name, needs.version.outputs.sha_short) }}
             desktop-common.output=type=tar,dest=./common.tar
         env:
@@ -460,7 +486,12 @@ jobs:
       UPDATE_FEED_URL: ${{ startsWith(github.ref, 'refs/tags/') && format('https://github.com/{0}/releases/latest/download/{1}-appcast-windows.xml', matrix.brand.release_repo, matrix.brand.name) || format('https://github.com/{0}/releases/download/updater-test/{1}-appcast-windows.xml', github.repository, matrix.brand.name) }}
       NEXTCLOUD_USER: ${{ secrets.NEXTCLOUD_USER }}
       NEXTCLOUD_PASS: ${{ secrets.NEXTCLOUD_PASS }}
-      SCCACHE_GHA_ENABLED: "true"
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
+    permissions:
+      actions: read     # the release PR's compiler cache
+      contents: read
+      packages: read
     steps:
       # ---- orchestration / environment setup (stays in the workflow) ---- #
       - name: Checkout fork repository (with submodules)
@@ -506,8 +537,11 @@ jobs:
         shell: pwsh
         run: python -m pip install --upgrade --break-system-packages aqtinstall
 
-      - name: Set up sccache
-        uses: mozilla-actions/sccache-action@v0.0.10 # puts sccache on PATH + exports the cache tokens
+      - name: Fetch the release PR's compiler cache
+        uses: ./.github/actions/release-compiler-cache
+        with:
+          name: ccache-windows-${{ matrix.arch }}
+          path: .ccache
 
       - name: Install Ninja
         shell: pwsh
@@ -538,7 +572,7 @@ jobs:
             $extra.SigningBundle = "${{ github.workspace }}\windows-signing-bundle.tar"
             $extra.SkipPackaging = $true
           }
-          .\build\windows\build.ps1 @extra `
+          .\build\windows\build.ps1 @extra -Ccache `
             -CommonDir "${{ github.workspace }}\common" `
             -ProductVersion "${{ needs.version.outputs.product_version }}" `
             -BuildNumber "${{ needs.version.outputs.build_number }}" `
@@ -551,6 +585,20 @@ jobs:
             -UpdateFeedUrl $(if ($env:UPDATE_PUBLIC_KEY) { $env:UPDATE_FEED_URL } else { '' }) `
             -UpdatePublicKey "$env:UPDATE_PUBLIC_KEY" `
             -UpdateVersion "${{ needs.version.outputs.update_version }}"
+
+      # For the tag, and the release PRs after it. Both brands compile the
+      # same files, so one brand's cache serves both. Also after a failed build,
+      # for the re-run.
+      - if: ${{ !cancelled() && startsWith(github.head_ref, 'release/') && matrix.brand.name == 'euro-office' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ccache-windows-${{ matrix.arch }}
+          path: .ccache
+          include-hidden-files: true
+          if-no-files-found: ignore
+          overwrite: true               # by a re-run
+          compression-level: 0          # ccache compresses already
+          retention-days: 30
 
       # ---- collect outputs (stays in the workflow) ---- #
       - if: ${{ !matrix.brand.sign }}
@@ -709,18 +757,19 @@ jobs:
           push: false
           set: |
             *.context=../..
-            core-base.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}core-base-buildcache
-            core-base.cache-from+=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:main-${{ matrix.brand.cache_prefix }}core-base-buildcache
-            core-base.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}core-base-buildcache,mode=max
+            core-base.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}core-base-${{ matrix.arch }}-buildcache
+            core-base.cache-from+=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_fallback }}-${{ matrix.brand.cache_prefix }}core-base-${{ matrix.arch }}-buildcache
+            core-base.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}core-base-${{ matrix.arch }}-buildcache,mode=max
             core-base.tags=
-            desktop-linux.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}desktop-linux-buildcache
-            desktop-linux.cache-from+=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:main-${{ matrix.brand.cache_prefix }}desktop-linux-buildcache
-            desktop-linux.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}desktop-linux-buildcache,mode=max
+            desktop-linux.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}desktop-linux-${{ matrix.arch }}-buildcache
+            desktop-linux.cache-from+=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_fallback }}-${{ matrix.brand.cache_prefix }}desktop-linux-${{ matrix.arch }}-buildcache
+            desktop-linux.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}desktop-linux-${{ matrix.arch }}-buildcache,mode=max
             desktop-linux.tags=
             desktop-linux.contexts.desktop-common=./common
-            packages.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}packages-buildcache
-            packages.cache-from+=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:main-${{ matrix.brand.cache_prefix }}packages-buildcache
-            packages.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.ref_name }}-${{ matrix.brand.cache_prefix }}packages-buildcache,mode=max
+            desktop-linux.args.BUILD_NUMBER=${{ needs.version.outputs.compile_build_number }}
+            packages.cache-from=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}packages-${{ matrix.arch }}-buildcache
+            packages.cache-from+=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_fallback }}-${{ matrix.brand.cache_prefix }}packages-${{ matrix.arch }}-buildcache
+            packages.cache-to=type=registry,ref=${{ env.REGISTRY }}/${{ env.CACHE_IMAGE_NAME }}:${{ needs.version.outputs.cache_ref }}-${{ matrix.brand.cache_prefix }}packages-${{ matrix.arch }}-buildcache,mode=max
             packages.tags=
         env:
           GIT_COMMIT: ${{ needs.version.outputs.sha_short }}
