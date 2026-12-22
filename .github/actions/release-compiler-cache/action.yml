@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: 2026 Euro-Office contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Puts the compiler cache of the newest release PR into a directory. A tag
+# builds what its release PR already built, but GitHub's cache lets a tag read
+# only its own caches and those of main, so release PRs upload theirs as an
+# artifact. Without one the build just compiles everything.
+name: Release compiler cache
+description: Fetch the compiler cache that the newest release PR uploaded
+inputs:
+  name:
+    description: Artifact name
+    required: true
+  path:
+    description: Directory to put it in
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        NAME: ${{ inputs.name }}
+        DEST: ${{ inputs.path }}
+      run: |
+        # Only from this repository's own release branches: a fork PR can name
+        # its branch and its artifact the same
+        run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$NAME&per_page=100" --jq '
+          [.artifacts[] | select((.expired | not)
+            and .workflow_run.head_repository_id == .workflow_run.repository_id
+            and (.workflow_run.head_branch | startswith("release/")))]
+          | max_by(.created_at) | .workflow_run.id // empty') || run=
+        if [ -z "$run" ]; then
+          echo "::notice::No release PR has a $NAME artifact, compiling without it"
+        elif ! gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$NAME" -D "$DEST"; then
+          echo "::warning::Could not download $NAME of run $run, compiling without it"
+          rm -rf "$DEST"
+        fi

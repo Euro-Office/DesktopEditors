@@ -166,6 +166,9 @@ keep the tool and have no cache (upstream behaves the same way).
   compiler cache (and says so). With it, object files are cached by content hash;
   embedded debug info (`/Z7`) is required for caching to work and the script sets
   it for you.
+  CI passes `-Ccache` instead: ccache, which the script installs, also caches
+  core's files with precompiled headers. Release PRs upload that cache for their
+  tag (`.github/actions/release-compiler-cache`).
 - **The packaging step pulls a couple of inputs at build time.** It stages the
   VC++ redistributable and fetches Inno Setup's "unofficial" language files (which
   no stock Inno install ships) into the Inno `Languages` folder. Both run on every

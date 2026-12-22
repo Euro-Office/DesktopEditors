@@ -94,7 +94,8 @@ baseline commit referenced in `core/vcpkg.json`.
 ### Compiler caching + the Ninja generator
 
 Both builds use a compiler cache to avoid recompiling unchanged translation
-units — **ccache** on Linux, **sccache** on Windows — wired in through
+units (**ccache** on Linux and in Windows CI, **sccache** on Windows if it is on
+`PATH`), wired in through
 `CMAKE_C_COMPILER_LAUNCHER` / `CMAKE_CXX_COMPILER_LAUNCHER`. Because of that,
 **both builds use the Ninja generator**: MSBuild ignores the compiler-launcher
 variables, Ninja honours them. The cache is optional locally (the build just runs
