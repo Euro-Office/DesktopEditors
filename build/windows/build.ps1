@@ -105,6 +105,7 @@ param(
     [switch]$InstallDeps,
     [switch]$BuildMsi,
     [switch]$SkipPackaging,
+    [switch]$Ccache,                # compile through ccache (installs it) instead of sccache
     [string]$SigningBundle  = '',
     [string]$UpdateFeedUrl  = '',
     [string]$UpdatePublicKey = '',
@@ -397,7 +398,21 @@ Either download the 'common-files' CI artifact and pass -CommonDir, or rerun wit
     # re-run recompiles only what changed. /Z7 embedded debug info is REQUIRED -
     # with separate PDBs (/Zi) sccache refuses to cache and you get zero hits.
     # Verify with `sccache --show-stats` after the build.
-    if (Get-Command sccache -ErrorAction SilentlyContinue) {
+    # -Ccache: sccache can't cache core's files with precompiled headers (/Fp),
+    # which are almost half of the build. Same settings as core's build.ps1.
+    if ($Ccache) {
+        & (Join-Path $PSScriptRoot 'install-ccache.ps1')
+        $env:CCACHE_SLOPPINESS    = 'pch_defines,time_macros,include_file_mtime,include_file_ctime'
+        $env:CCACHE_NOMSVC_UTF8   = 'true'      # some sources are not UTF-8
+        $env:CCACHE_COMPILERCHECK = 'content'   # every runner installs its compiler again
+        ccache --zero-stats
+        Assert-LastExit "ccache"
+        $cmakeArgs += @(
+            '-DCMAKE_C_COMPILER_LAUNCHER=ccache',
+            '-DCMAKE_CXX_COMPILER_LAUNCHER=ccache',
+            '-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded'
+        )
+    } elseif (Get-Command sccache -ErrorAction SilentlyContinue) {
         Write-Host "sccache detected - enabling compiler cache."
         $cmakeArgs += @(
             '-DCMAKE_C_COMPILER_LAUNCHER=sccache',
@@ -418,7 +433,8 @@ Either download the 'common-files' CI artifact and pass -CommonDir, or rerun wit
     if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --zero-stats | Out-Null }
     cmake --build . --parallel
     Assert-LastExit "CMake build"
-    if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
+    if ($Ccache) { ccache --show-stats --verbose }
+    elseif (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
 
     Write-Step "8b. CMake Install"
     cmake --install .

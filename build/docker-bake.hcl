@@ -107,6 +107,11 @@ target "brand-icons" {
 
 target "core-wasm" {
   inherits   = ["_common"]
+  # The Dockerfile mounts this, and an empty one is the whole context. Unused by
+  # the build, so any directory of core does
+  args = {
+    NUGET_SOURCE_PATH = "core/.docker"
+  }
   context    = ".."
   dockerfile = "./core/.docker/core-wasm.bake.Dockerfile"
   tags       = ["${REGISTRY}/core-wasm:${TAG}"]
