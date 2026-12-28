@@ -11,7 +11,6 @@ published on
 | `com.nextcloud.Office.yml` | Manifest: downloads the x86_64/aarch64 `.deb`, unpacks it into `/app/nextcloud-office` |
 | `com.nextcloud.Office.metainfo.xml` | AppStream data shown on flathub.org and in software centers |
 | `nextcloud-office.sh` | Launcher, the Flatpak counterpart of `/usr/bin/nextcloud-office-nextcloudoffice` |
-| `flathub.json` | Limits Flathub builds to x86_64 and aarch64 |
 
 These files are the source of truth; the Flathub repo
 (`flathub/com.nextcloud.Office`) holds a copy plus the screenshots.
@@ -68,7 +67,7 @@ See <https://docs.flathub.org/docs/for-app-authors/submission>.
    ```sh
    git clone --branch=new-pr git@github.com:<you>/flathub.git
    cd flathub && git switch -c add-com.nextcloud.Office
-   cp <DesktopEditors>/build/linux/flatpak/{com.nextcloud.Office.yml,com.nextcloud.Office.metainfo.xml,nextcloud-office.sh,flathub.json} .
+   cp <DesktopEditors>/build/linux/flatpak/{com.nextcloud.Office.yml,com.nextcloud.Office.metainfo.xml,nextcloud-office.sh} .
    mkdir screenshots && cp <screenshots> screenshots/
    ```
 3. Open a PR against **`new-pr`** titled `Add com.nextcloud.Office`. Comment
