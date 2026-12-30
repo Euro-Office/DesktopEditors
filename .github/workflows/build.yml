@@ -484,6 +484,17 @@ jobs:
             grep -Eq "^-rw-r--r-- .* (\./)?editors/sdkjs-plugins/v1/$f$" <<<"$files" || { echo "::error::editors/sdkjs-plugins/v1/$f missing or not world-readable"; exit 1; }
           done
 
+      - name: Check cloud providers in desktop-common
+        working-directory: ./build
+        run: |
+          files=$(tar -tf common.tar | sed 's|^\./||')
+          cd ../desktop-apps/common/loginpage
+          for p in nextcloud opencloud kdrive; do
+            for f in "providers/$p/config.json" $(find "providers/$p" -type f); do
+              grep -Fxq "$f" <<<"$files" || { echo "::error::$f missing"; exit 1; }
+            done
+          done
+
       - uses: actions/upload-artifact@v4
         with:
           name: common-files-${{ matrix.brand.name }}

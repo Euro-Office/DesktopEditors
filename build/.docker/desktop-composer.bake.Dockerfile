@@ -53,6 +53,7 @@ FROM scratch AS desktop-common
     # Cloud providers shown in the "Connect to cloud" dialog.
     COPY desktop-apps/common/loginpage/providers/nextcloud /providers/nextcloud
     COPY desktop-apps/common/loginpage/providers/opencloud /providers/opencloud
+    COPY desktop-apps/common/loginpage/providers/kdrive /providers/kdrive
     COPY desktop-apps/common/templates /converter/templates
 
     COPY desktop-sdk/ChromiumBasedEditors/resources/ /editors/sdkjs/common/Images/
