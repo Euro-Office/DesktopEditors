@@ -9,6 +9,10 @@ on:
       - main
     tags:
       - '**'
+  # main's packages are kept three days and Euro-Office/smoke tests them daily:
+  # build them again before they expire, also without a merge
+  schedule:
+    - cron: '0 2 */2 * *'
   # PRs are expected from same-repo branches only. A fork PR gets a read-only
   # GITHUB_TOKEN and no secrets, so EURO_OFFICE_MIRROR_TOKEN (required to fetch
   # the private submodules + the brand repo) is empty and the build hard-fails.
